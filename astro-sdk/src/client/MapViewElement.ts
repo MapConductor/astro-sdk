@@ -1,14 +1,11 @@
 import {
   MapViewStyleHost,
-  OverlayCollector,
   ScreenProjectionRequirement,
   bounceInterpolation,
   createCollectorMarkerRenderingSupport,
   mapViewStateInternal,
   markerIconExtentPx,
-  resolveAttributionRules,
   resolveCameraRestriction,
-  resolveRasterAttributions,
   MarkerAnimation,
   MarkerRenderingSupportKey,
   type BaseMapViewController,
@@ -25,6 +22,9 @@ import {
   type Offset,
   type PolylineTilingOptions,
   type TileActivity,
+  MapViewBinder,
+  infoBubbleOffset,
+  resolveMapAttributions,
 } from '@mapconductor/js-sdk-core';
 import { decodeParams } from '../codec';
 import { MAP_HOST_ATTR, afterMoves, deferDisconnect, lazyState, scopeFor, type InfoBubbleEntry, type MapViewScope } from './scope';
@@ -248,57 +248,35 @@ export abstract class MapViewElement<
           this.queueLayout();
         });
 
-        const registry = scope.buildRegistry();
-        for (const overlay of registry.getAll()) {
-          this.cleanups.push(overlay.subscribe((data) => {
-            overlay.render(data, ctrl).catch(console.error);
-          }));
-        }
+        // The wiring every provider view shares (js-sdk-core MapViewBinder,
+        // android-sdk-core's MapViewBinder): overlay rendering, in-place updates,
+        // marker animations. A marker dragged moves the bubbles anchored to it,
+        // and a raster's source decides the attribution shown.
+        const binder = new MapViewBinder(scope);
+        binder.bindOverlays(ctrl, {
+          onMarkerUpdated: () => this.queueLayout(),
+          onRasterLayerUpdated: () => this.queueLayout(),
+        });
+        this.cleanups.push(() => binder.unbindOverlays());
 
         // InfoBubble entries. Android's MapViewBase.kt bubbles.forEach block.
         this.cleanups.push(scope.bubbleCollector.subscribe((map) => {
           const next = Array.from(map.values());
           for (const old of this.bubbles) {
-            if (!next.includes(old)) this.resizeObserver?.unobserve(old.element);
+            if (!next.includes(old)) this.resizeObserver?.unobserve(old.content);
           }
-          for (const entry of next) this.resizeObserver?.observe(entry.element);
+          for (const entry of next) this.resizeObserver?.observe(entry.content);
           this.bubbles = next;
           this.queueLayout();
         }));
 
         // Drop / Bounce animations go to the screen-space layer.
         if (ctrl.setMarkerAnimationOverlayHost) {
-          ctrl.setMarkerAnimationOverlayHost(scope.markerAnimationStore.start);
-          this.cleanups.push(() => ctrl.setMarkerAnimationOverlayHost?.(null));
           this.cleanups.push(scope.markerAnimationStore.subscribe((entries) => this.syncAnimations(entries, ctrl, state)));
         }
 
         this.cleanups.push(scope.rasterLayerCollector.subscribe(() => this.queueLayout()));
 
-        // Per-state updates go to the targeted update*(). Android's MapViewBase.kt DisposableEffect(controller).
-        const c = ctrl as unknown as Record<string, (s: never) => unknown>;
-        const setupUpdateHandler = <T extends { id: string }>(
-          collector: OverlayCollector<T>,
-          hasMethod: string,
-          updateMethod: string,
-          onUpdated?: () => void,
-        ) => {
-          collector.setUpdateHandler((overlayState) => {
-            if ((c[hasMethod] as (s: T) => boolean)?.(overlayState)) {
-              void (c[updateMethod] as (s: T) => Promise<void>)?.(overlayState);
-              onUpdated?.();
-            }
-          });
-          this.cleanups.push(() => collector.setUpdateHandler(null));
-        };
-        // A marker dragged also moves any InfoBubble anchored to it.
-        setupUpdateHandler(scope.markerCollector, 'hasMarker', 'updateMarker', () => this.queueLayout());
-        setupUpdateHandler(scope.circleCollector, 'hasCircle', 'updateCircle');
-        setupUpdateHandler(scope.polylineCollector, 'hasPolyline', 'updatePolyline');
-        setupUpdateHandler(scope.polygonCollector, 'hasPolygon', 'updatePolygon');
-        setupUpdateHandler(scope.groundImageCollector, 'hasGroundImage', 'updateGroundImage');
-        // A raster's source decides the attribution shown.
-        setupUpdateHandler(scope.rasterLayerCollector, 'hasRasterLayer', 'updateRasterLayer', () => this.queueLayout());
 
         // useMapUISettings
         if (ctrl.applyUISettings) {
@@ -384,10 +362,7 @@ export abstract class MapViewElement<
   private layoutAttribution(): void {
     const state = this.state;
     const rasters = scopeFor(this).rasterLayerCollector.values();
-    const attributions = Array.from(new Set([
-      ...resolveAttributionRules(state.mapDesignType.attributionRules ?? [], state.cameraPosition),
-      ...resolveRasterAttributions(rasters.filter((r) => r.visible).map((r) => r.source), state.cameraPosition),
-    ]));
+    const attributions = resolveMapAttributions(state.mapDesignType.attributionRules ?? [], rasters, state.cameraPosition);
     if (attributions.length === 0) {
       this.attributionEl?.remove();
       this.attributionEl = null;
@@ -422,17 +397,21 @@ export abstract class MapViewElement<
   }
 
   private placeBubble(entry: InfoBubbleEntry, p: Offset | null): void {
-    const el = entry.element;
+    const el = entry.content;
     if (!p) { el.style.visibility = 'hidden'; return; }
     const icon = entry.icon;
     const iconSize = markerIconExtentPx(icon);
     const iconOffset = icon ? icon.anchor : { x: 0.5, y: 0.5 };
     const infoAnchor = icon ? icon.infoAnchor : { x: 0.5, y: 0.5 };
     const { width, height } = this.bubbleSizes.get(el) ?? { width: 0, height: 0 };
-    const x = p.x + (-entry.tailOffset.x * width)
-      + ((0.5 - iconOffset.x) * iconSize.width) + ((infoAnchor.x - 0.5) * iconSize.width);
-    const y = p.y + (-entry.tailOffset.y * height)
-      + ((0.5 - iconOffset.y) * iconSize.height) + ((infoAnchor.y - 0.5) * iconSize.height);
+    const { x, y } = infoBubbleOffset({
+      position: p,
+      iconSize,
+      iconAnchor: iconOffset,
+      infoAnchor,
+      tailOffset: entry.tailOffset,
+      bubbleSize: { width, height },
+    });
     // A bubble written outside the map (`<InfoBubble map="id">`, on a map persisted
     // across pages) stays where the page put it; it is offset by where the map is
     // relative to the box it is positioned in, instead of being moved into the map.

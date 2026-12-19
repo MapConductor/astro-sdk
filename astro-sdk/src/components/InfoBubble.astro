@@ -5,7 +5,7 @@
 // bubble (next to mc-info-bubble), as className / class do in React / Vue.
 import { encodeParams } from '../codec';
 import '../values';
-import { infoBubblePropsRule } from '../client/infoBubbleStyles';
+import { infoBubblePropsRule } from '@mapconductor/js-sdk-core';
 import type { InfoBubbleProps } from './types';
 type Props = InfoBubbleProps;
 const { id, map, class: className, ...params } = Astro.props as Props;

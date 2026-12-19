@@ -130,6 +130,6 @@ export { InfoBubbleElement } from './InfoBubbleElement';
 export type { AddProgressCallbacks } from './AddProgress';
 export { scopeFor, hostOf, afterMoves, deferDisconnect, lazyState, MAP_HOST_ATTR, MapViewScope, type InfoBubbleEntry } from './scope';
 export { MapLayerElement, withMapController } from './MapLayerElement';
-export { OwnedOverlays } from './OwnedOverlays';
+export { OwnedOverlays } from '@mapconductor/js-sdk-core';
 export { AddProgress } from './AddProgress';
 export { registerCodec, decodeParams, type Codec } from '../codec';

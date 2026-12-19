@@ -5,9 +5,10 @@ import {
   type MarkerState,
   type Offset,
   type GeoPointInterface,
+  ensureInfoBubbleStyles,
+  infoBubblePropsRule,
 } from '@mapconductor/js-sdk-core';
 import { decodeParams } from '../codec';
-import { ensureInfoBubbleStyles, infoBubblePropsRule } from './infoBubbleStyles';
 import { afterMoves, deferDisconnect, hostOf, scopeFor, type MapViewScope } from './scope';
 
 interface BubbleParams {
@@ -125,7 +126,7 @@ export class InfoBubbleElement extends HTMLElement {
       positionProvider: () => position,
       icon: null,
       tailOffset,
-      element: this,
+      content: this,
     });
     this.cleanup = () => scope.bubbleCollector.remove(this.generatedId);
   }
@@ -152,7 +153,7 @@ function followMarker(scope: MapViewScope, marker: MarkerState, element: HTMLEle
     positionProvider: () => marker.position,
     icon: icon ?? createDefaultIcon(),
     tailOffset,
-    element,
+    content: element,
   });
   add();
   const unsubscribe = marker.asObservable().subscribe(() => {

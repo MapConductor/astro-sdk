@@ -8,7 +8,6 @@ import {
   createPolylineState,
   createRasterLayerState,
   createRectangleState,
-  fromLatLng,
   unionHolesInPlace,
   DEFAULT_RASTER_LAYER_USER_AGENT,
   type CircleState,
@@ -21,9 +20,14 @@ import {
   type PolylineState,
   type RasterLayerState,
   type RectangleState,
+  OwnedOverlays,
+  boundsRing,
+  syncMarkerState,
+  syncCircleState,
+  syncPolylineState,
+  syncPolygonState,
 } from '@mapconductor/js-sdk-core';
 import { decodeParams } from '../codec';
-import { OwnedOverlays } from './OwnedOverlays';
 import { AddProgress } from './AddProgress';
 import type { TileActivity } from '@mapconductor/js-sdk-core';
 import { afterMoves, deferDisconnect, hostOf, lazyState, scopeFor, type MapViewScope } from './scope';
@@ -36,14 +40,6 @@ const points = (ps: LatLng[]): GeoPoint[] => ps.map(point);
 /** `{ southWest, northEast }` written as a literal, or a GeoRectBounds sent by the codec. */
 const bounds = (b: { southWest: LatLng; northEast: LatLng }): GeoRectBounds =>
   createGeoRectBounds({ southWest: point(b.southWest), northEast: point(b.northEast) });
-
-/** js-sdk-vue's boundsRing. */
-function boundsRing(bounds: GeoRectBounds): GeoPoint[] | null {
-  const ne = bounds.northEast;
-  const sw = bounds.southWest;
-  if (!ne || !sw) return null;
-  return [ne, fromLatLng({ latitude: sw.latitude, longitude: ne.longitude }), sw, fromLatLng({ latitude: ne.latitude, longitude: sw.longitude }), ne];
-}
 
 /**
  * One overlay type. `create` is the Vue `XxxFromProps` setup (defaults
@@ -75,22 +71,7 @@ export const markerKind: OverlayKind<MarkerState> = {
     animation: p.animation ?? null,
     extra: p.extra ?? null,
   }),
-  sync: (t, s) => {
-    if (!t.position.equals(s.position)) t.position = s.position;
-    if (t.extra !== s.extra) t.extra = s.extra;
-    if (t.icon !== s.icon) t.icon = s.icon;
-    if (t.animation !== s.animation) t.animation = s.animation;
-    if (t.clickable !== s.clickable) t.clickable = s.clickable;
-    if (t.draggable !== s.draggable) t.draggable = s.draggable;
-    if (t.zIndex !== s.zIndex) t.zIndex = s.zIndex;
-    if (t.onClick !== s.onClick) t.onClick = s.onClick;
-    if (t.onDragStart !== s.onDragStart) t.onDragStart = s.onDragStart;
-    if (t.onDrag !== s.onDrag) t.onDrag = s.onDrag;
-    if (t.onDragEnd !== s.onDragEnd) t.onDragEnd = s.onDragEnd;
-    if (t.onAnimateStart !== s.onAnimateStart) t.onAnimateStart = s.onAnimateStart;
-    if (t.onAnimateEnd !== s.onAnimateEnd) t.onAnimateEnd = s.onAnimateEnd;
-    if (t.onAdded !== s.onAdded) t.onAdded = s.onAdded;
-  },
+  sync: syncMarkerState,
 };
 
 export const circleKind: OverlayKind<CircleState> = {
@@ -108,19 +89,7 @@ export const circleKind: OverlayKind<CircleState> = {
     clickable: p.clickable ?? true,
     extra: p.extra ?? null,
   }),
-  sync: (t, s) => {
-    if (!t.center.equals(s.center)) t.center = s.center;
-    if (t.radiusMeters !== s.radiusMeters) t.radiusMeters = s.radiusMeters;
-    if (t.strokeColor !== s.strokeColor) t.strokeColor = s.strokeColor;
-    if (t.strokeWidth !== s.strokeWidth) t.strokeWidth = s.strokeWidth;
-    if (t.fillColor !== s.fillColor) t.fillColor = s.fillColor;
-    if (t.geodesic !== s.geodesic) t.geodesic = s.geodesic;
-    if (t.clickable !== s.clickable) t.clickable = s.clickable;
-    if (t.zIndex !== s.zIndex) t.zIndex = s.zIndex;
-    if (t.extra !== s.extra) t.extra = s.extra;
-    if (t.onClick !== s.onClick) t.onClick = s.onClick;
-    if (t.onAdded !== s.onAdded) t.onAdded = s.onAdded;
-  },
+  sync: syncCircleState,
 };
 
 export const polylineKind: OverlayKind<PolylineState> = {
@@ -136,33 +105,8 @@ export const polylineKind: OverlayKind<PolylineState> = {
     zIndex: p.zIndex ?? 0,
     extra: p.extra ?? null,
   }),
-  sync: (t, s) => {
-    if (!samePoints(t.points, s.points)) t.points = s.points;
-    if (t.strokeColor !== s.strokeColor) t.strokeColor = s.strokeColor;
-    if (t.strokeWidth !== s.strokeWidth) t.strokeWidth = s.strokeWidth;
-    if (t.geodesic !== s.geodesic) t.geodesic = s.geodesic;
-    if (t.clickable !== s.clickable) t.clickable = s.clickable;
-    if (t.zIndex !== s.zIndex) t.zIndex = s.zIndex;
-    if (t.extra !== s.extra) t.extra = s.extra;
-    if (t.onClick !== s.onClick) t.onClick = s.onClick;
-    if (t.onAdded !== s.onAdded) t.onAdded = s.onAdded;
-  },
+  sync: syncPolylineState,
 };
-
-function syncPolygon(t: PolygonState, s: PolygonState): void {
-  if (!samePoints(t.points, s.points)) t.points = s.points;
-  // Holes replaced later are unioned by the renderer's resolveHoles().
-  if (t.holes !== s.holes) t.holes = s.holes;
-  if (t.strokeColor !== s.strokeColor) t.strokeColor = s.strokeColor;
-  if (t.strokeWidth !== s.strokeWidth) t.strokeWidth = s.strokeWidth;
-  if (t.fillColor !== s.fillColor) t.fillColor = s.fillColor;
-  if (t.geodesic !== s.geodesic) t.geodesic = s.geodesic;
-  if (t.clickable !== s.clickable) t.clickable = s.clickable;
-  if (t.zIndex !== s.zIndex) t.zIndex = s.zIndex;
-  if (t.extra !== s.extra) t.extra = s.extra;
-  if (t.onClick !== s.onClick) t.onClick = s.onClick;
-  if (t.onAdded !== s.onAdded) t.onAdded = s.onAdded;
-}
 
 const unionHoles = (state: PolygonState) => {
   if (state.holes.length > 1) unionHolesInPlace(state);
@@ -183,7 +127,7 @@ export const polygonKind: OverlayKind<PolygonState> = {
     zIndex: p.zIndex ?? 0,
     extra: p.extra ?? null,
   }),
-  sync: syncPolygon,
+  sync: syncPolygonState,
   beforeAdd: unionHoles,
 };
 
@@ -257,13 +201,6 @@ export const rasterLayerKind: OverlayKind<RasterLayerState> = {
     if (t.debug !== s.debug) t.debug = s.debug;
   },
 };
-
-function samePoints(a: readonly GeoPoint[], b: readonly GeoPoint[]): boolean {
-  if (a === b) return true;
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (!a[i]!.equals(b[i]!)) return false;
-  return true;
-}
 
 // --------------------------------------------------------- single overlay
 
