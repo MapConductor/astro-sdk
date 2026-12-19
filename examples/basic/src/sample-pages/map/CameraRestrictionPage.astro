@@ -1,0 +1,93 @@
+---
+// The React / Vue examples' CameraRestrictionPage (same as the iOS / Android
+// samples): the allowed rectangle is the red polygon; the buttons ask for a
+// camera outside it. A provider with a native restriction refuses the move, a
+// clamping one moves and is pulled back: either way the readout ends inside.
+import { Polygon, createGeoPoint } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import { EAST, LIMITS_TEXT, NORTH, SOUTH, START, WEST } from './cameraRestrictionData';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+---
+<SampleLayout page="camera-restriction" provider={provider} language={language}
+  initialCamera={{ lat: START.latitude, lng: START.longitude, zoom: 14 }}>
+  <Polygon map={MAP_ID} id="camera-restriction-bounds"
+    points={[
+      createGeoPoint({ latitude: SOUTH, longitude: WEST }),
+      createGeoPoint({ latitude: SOUTH, longitude: EAST }),
+      createGeoPoint({ latitude: NORTH, longitude: EAST }),
+      createGeoPoint({ latitude: NORTH, longitude: WEST }),
+    ]}
+    strokeColor="#ff0000" strokeWidth={3} fillColor="rgba(255, 0, 0, 0.1)" geodesic={false} />
+  <ControlPanel title={t({ en: 'Camera Restriction', ja: 'カメラ制限', 'es-419': 'Restricción de cámara', de: 'Kamerabeschränkung', th: 'การจำกัดกล้อง', hi: 'कैमरा प्रतिबंध' })}>
+    <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; margin-bottom: 8px;">
+      <input type="checkbox" id="camera-restriction-toggle" data-testid="restrictionToggle" checked />
+      {t({ en: 'restriction', ja: '制限', 'es-419': 'restricción', de: 'Beschränkung', th: 'การจำกัด', hi: 'प्रतिबंध' })}
+    </label>
+    <div class="button-grid" style="margin-bottom: 8px;">
+      <!-- 矩形の北東よりさらに外側へ。 -->
+      <button type="button" data-testid="moveOutside">
+        {t({ en: 'Move outside', ja: '範囲外へ移動', 'es-419': 'Salir del área', de: 'Nach außen bewegen', th: 'เลื่อนออกนอกขอบเขต', hi: 'बाहर ले जाएँ' })}
+      </button>
+      <button type="button" data-testid="zoomOverMax">{'Zoom > max'}</button>
+      <button type="button" data-testid="zoomUnderMin">{'Zoom < min'}</button>
+      <button type="button" data-testid="resetCamera">
+        {t({ en: 'Reset', ja: 'リセット', 'es-419': 'Restablecer', de: 'Zurücksetzen', th: 'รีเซ็ต', hi: 'रीसेट' })}
+      </button>
+    </div>
+    <div data-testid="cameraReadout" id="camera-restriction-readout" style="font-size: 12px; font-family: monospace;">?</div>
+    <div style="font-size: 12px; opacity: 0.7;">{LIMITS_TEXT}</div>
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import {
+    createGeoPoint,
+    createGeoRectBounds,
+    createMapCameraPosition,
+    type CameraRestriction,
+    type MapCameraPosition,
+  } from '@mapconductor/js-sdk-core';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { onToggle } from '../../lib/controls';
+  import { EAST, MAX_ZOOM, MIN_ZOOM, NORTH, SOUTH, START, WEST } from './cameraRestrictionData';
+
+  const RESTRICTION: CameraRestriction = {
+    bounds: createGeoRectBounds({
+      southWest: createGeoPoint({ latitude: SOUTH, longitude: WEST }),
+      northEast: createGeoPoint({ latitude: NORTH, longitude: EAST }),
+    }),
+    minZoom: MIN_ZOOM,
+    maxZoom: MAX_ZOOM,
+  };
+
+  onSamplePage('camera-restriction', ({ map, state, signal }) => {
+    const readout = document.getElementById('camera-restriction-readout')!;
+    const onCamera = (camera: MapCameraPosition) => {
+      readout.textContent = `${camera.position.latitude.toFixed(5)},${camera.position.longitude.toFixed(5)},${camera.zoom.toFixed(2)}`;
+    };
+    const moveCamera = (latitude: number, longitude: number, zoom: number) => {
+      state.moveCameraTo(createMapCameraPosition({ position: createGeoPoint({ latitude, longitude }), zoom }));
+    };
+
+    map.cameraRestriction = RESTRICTION;
+    map.onCameraMove = onCamera;
+    map.onCameraMoveEnd = onCamera;
+    onToggle('camera-restriction-toggle', (enabled) => {
+      map.cameraRestriction = enabled ? RESTRICTION : null;
+    }, signal);
+
+    const on = (testId: string, action: () => void) => {
+      document.querySelector(`[data-testid="${testId}"]`)!.addEventListener('click', action, { signal });
+    };
+    on('moveOutside', () => moveCamera(36.20, 140.40, state.cameraPosition.zoom ?? 14));
+    on('zoomOverMax', () => moveCamera(START.latitude, START.longitude, 20));
+    on('zoomUnderMin', () => moveCamera(START.latitude, START.longitude, 8));
+    on('resetCamera', () => moveCamera(START.latitude, START.longitude, 14));
+  });
+</script>

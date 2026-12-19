@@ -1,0 +1,12 @@
+---
+// RasterLayer: android-sdk's RasterLayer(...) / RasterLayer(state). Writes <mc-raster-layer> and its
+// props as one JSON attribute; the element builds the state in the browser.
+import { encodeParams } from '../codec';
+import '../values';
+import type { RasterLayerProps } from './types';
+type Props = RasterLayerProps;
+const { id, map, ...rest } = Astro.props as Props & { state?: unknown };
+const params = 'state' in rest ? (rest as { state: unknown }).state : rest;
+---
+<mc-raster-layer id={id} map={map} params={encodeParams(params)} hidden></mc-raster-layer>
+<script>import '../client/index';</script>

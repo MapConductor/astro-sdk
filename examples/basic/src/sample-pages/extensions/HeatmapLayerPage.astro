@@ -1,0 +1,87 @@
+---
+// The React / Vue examples' HeatmapLayerPage: the 24,526 post offices as a
+// heatmap, on a map of the page's own (React's MapLibreHeatmapLayerPage:
+// MapLibreMapView2D with the MapTiler Toner design). The points are fetched in
+// the browser and handed to <HeatmapPoints>.
+import { MapLibreMapView2D, MapLibreDesign } from '@mapconductor/astro-for-maplibre';
+import { HeatmapOverlay, HeatmapPoints } from '@mapconductor/astro-heatmap';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import { i18n } from '../../samples/i18n';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+
+const HEATMAP_MAP_ID = 'heatmap-layer-map';
+const INIT_CAMERA_POSITION = { position: { latitude: 35.68049, longitude: 139.76669 }, zoom: 10, bearing: 0, tilt: 0 };
+---
+<SampleLayout page="heatmap-layer" provider={provider} language={language}
+  initialCamera={{ lat: INIT_CAMERA_POSITION.position.latitude, lng: INIT_CAMERA_POSITION.position.longitude, zoom: INIT_CAMERA_POSITION.zoom }}>
+  <div class="heatmap-map-layer" data-heatmap-map-layer>
+    <MapLibreMapView2D id={HEATMAP_MAP_ID} cameraPosition={INIT_CAMERA_POSITION} mapDesignType={MapLibreDesign.MapTilerTonerEn} />
+  </div>
+  <div class="heatmap-error" data-heatmap-error hidden>
+    <p>データの読み込みに失敗しました: <span data-heatmap-error-text></span></p>
+  </div>
+  <HeatmapOverlay map={HEATMAP_MAP_ID} id="heatmap-overlay">
+    <HeatmapPoints id="heatmap-points" />
+  </HeatmapOverlay>
+  <ControlPanel title={t({
+    en: 'Heatmap Layer (24,526 points)',
+    ja: 'ヒートマップレイヤー（24,526件）',
+    'es-419': 'Capa de mapa de calor (24,526 puntos)',
+    de: 'Heatmap-Ebene (24.526 Punkte)',
+    th: 'เลเยอร์ฮีตแมป (24,526 จุด)',
+    hi: 'हीटमैप लेयर (24,526 बिंदु)',
+  })}>
+    <p class="control-panel-note" data-heatmap-loading-note>{t({
+      en: 'Loading data…',
+      ja: 'データを読み込んでいます…',
+      'es-419': 'Cargando datos…',
+      de: 'Daten werden geladen…',
+      th: 'กำลังโหลดข้อมูล…',
+      hi: 'डेटा लोड हो रहा है…',
+    })}</p>
+    <p class="control-panel-note" data-heatmap-ready-note hidden>{t({
+      en: 'Postal-office data is displayed as a heatmap.',
+      ja: '郵便局データをヒートマップで表示しています。',
+      'es-419': 'Los datos de oficinas postales se muestran como un mapa de calor.',
+      de: 'Die Postfilialdaten werden als Heatmap dargestellt.',
+      th: 'แสดงข้อมูลที่ทำการไปรษณีย์เป็นฮีตแมป',
+      hi: 'डाकघरों का डेटा हीटमैप के रूप में दिखाया गया है।',
+    })}</p>
+  </ControlPanel>
+</SampleLayout>
+
+<style>
+  /* Over the shared map, under the page's panels (the shared map layer is z-index 0). */
+  .heatmap-map-layer { position: absolute; inset: 0; z-index: 0; }
+  .heatmap-error { position: absolute; inset: 0; z-index: 3100; padding: 2rem; text-align: center; background: #fff; }
+</style>
+
+<script>
+  import { createGeoPoint } from '@mapconductor/js-sdk-core';
+  import { HeatmapPointState, getHeatmapPoints } from '@mapconductor/astro-heatmap/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import type { PostOfficeRecord } from '../marker/postOfficeData';
+
+  onSamplePage('heatmap-layer', ({ signal }) => {
+    const q = (sel: string) => document.querySelector<HTMLElement>(sel)!;
+    fetch(`${import.meta.env.BASE_URL}postoffice/postoffices.json`, { signal }).then((response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json() as Promise<PostOfficeRecord[]>;
+    }).then((records) => {
+      if (signal.aborted) return;
+      getHeatmapPoints('heatmap-points').states = records.map(([latitude, longitude], index) =>
+        new HeatmapPointState({ id: `po-${index}`, position: createGeoPoint({ latitude, longitude }) }));
+      q('[data-heatmap-loading-note]').hidden = true;
+      q('[data-heatmap-ready-note]').hidden = false;
+    }).catch((reason: unknown) => {
+      if (signal.aborted) return;
+      q('[data-heatmap-error-text]').textContent = String(reason);
+      q('[data-heatmap-error]').hidden = false;
+      q('[data-heatmap-map-layer]').hidden = true;
+    });
+  });
+</script>

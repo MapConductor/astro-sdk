@@ -1,0 +1,18 @@
+---
+// PMTilesRasterLayer: react-pmtiles / vue-pmtiles' PMTilesRasterLayer. The
+// props are initial values; a script changes them through
+// getPMTilesRasterLayer(id) (`.url`, `.opacity`, ...) and listens with
+// `.onError = (error) => ...`. A vector archive goes to VectorTileLayer as a
+// `pmtiles://` source instead.
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+import type { PMTilesRasterLayerParams } from './PMTilesRasterLayerElement';
+
+interface Props extends PMTilesRasterLayerParams {
+  id?: string;
+  /** Id of the map, when this is written outside it. */
+  map?: string;
+}
+const { id, map, ...params } = Astro.props;
+---
+<mc-pmtiles-raster-layer id={id} map={map} params={encodeParams(params)} hidden></mc-pmtiles-raster-layer>
+<script>import '@mapconductor/astro-pmtiles/client';</script>

@@ -1,0 +1,8 @@
+---
+// KMLFeatures: many features at once; a page script assigns
+// getKMLFeatures(id).states = [new KMLFeatureState(...), ...].
+interface Props { id?: string; layer?: string }
+const { id, layer } = Astro.props;
+---
+<mc-kml-features id={id} layer={layer} hidden></mc-kml-features>
+<script>import '@mapconductor/astro-kml/client';</script>

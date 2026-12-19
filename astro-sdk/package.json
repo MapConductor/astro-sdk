@@ -1,0 +1,33 @@
+{
+  "name": "@mapconductor/astro-sdk",
+  "version": "0.1.0",
+  "description": "Astro components for MapConductor: the same API as the Android / React / Vue SDKs",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./codec": "./src/codec-entry.ts",
+    "./client": "./src/client/index.ts",
+    "./integration": "./src/integration.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "maps",
+    "astro",
+    "astro-component",
+    "withastro"
+  ],
+  "author": "MapConductor",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@mapconductor/js-sdk-core": "^0.5.0"
+  },
+  "peerDependencies": {
+    "astro": ">=5.0.0"
+  },
+  "devDependencies": {
+    "astro": "^7.5.2",
+    "typescript": "^5.9.3"
+  }
+}

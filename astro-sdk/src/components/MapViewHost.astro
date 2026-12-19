@@ -1,0 +1,26 @@
+---
+// The outer element of every <XxxMapView>, for provider packages.
+// Writes data-mc-map here, on the server: overlays inside are often upgraded
+// before the map, and find it by this attribute.
+import { encodeParams } from '../codec';
+import '../values';
+
+interface Props {
+  /** The provider's element, e.g. "mc-maplibre-map-view". */
+  tag: string;
+  id?: string;
+  /** Everything the element reads in the browser (camera, design, options). */
+  params: Record<string, unknown>;
+  class?: string;
+  style?: string;
+  [key: `data-${string}`]: unknown;
+}
+const { tag, id, params, class: className, style, ...rest } = Astro.props;
+// A custom element chosen by the provider; Astro renders any tag name given this way.
+const Tag = tag as any;
+// transition:persist and other directives reach a component as data-* props; they belong on the element.
+const passthrough = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<Tag data-mc-map {...passthrough} id={id} class={className} params={encodeParams(params)}
+  style={`display:block;position:relative;overflow:hidden;width:100%;height:100%;${style ?? ''}`}
+><div data-mc-canvas style="width:100%;height:100%"></div><slot /></Tag>

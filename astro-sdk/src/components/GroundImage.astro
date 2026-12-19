@@ -1,0 +1,12 @@
+---
+// GroundImage: android-sdk's GroundImage(...) / GroundImage(state). Writes <mc-ground-image> and its
+// props as one JSON attribute; the element builds the state in the browser.
+import { encodeParams } from '../codec';
+import '../values';
+import type { GroundImageProps } from './types';
+type Props = GroundImageProps;
+const { id, map, ...rest } = Astro.props as Props & { state?: unknown };
+const params = 'state' in rest ? (rest as { state: unknown }).state : rest;
+---
+<mc-ground-image id={id} map={map} params={encodeParams(params)} hidden></mc-ground-image>
+<script>import '../client/index';</script>

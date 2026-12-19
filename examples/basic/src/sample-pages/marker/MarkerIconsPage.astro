@@ -1,0 +1,80 @@
+---
+// The React / Vue examples' MarkerIconsPage: every kind of marker icon (the
+// default pin, images, @mapconductor/js-icons). A click opens a bubble with the
+// icon's code; a map click closes it.
+import { Markers, InfoBubble } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { MAP_ID } from '../../lib/mapId';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+---
+<SampleLayout page="marker" provider={provider} language={language} initialCamera={{ lat: 0.014, lng: 0.008, zoom: 15 }}>
+  <Markers map={MAP_ID} id="marker-icons" states={[]} />
+  <LoadingOverlay id="marker-icons-loading" />
+  <InfoBubble map={MAP_ID} id="marker-icons-bubble" bubbleColor="#ffffff">
+    <pre class="marker-icon-info-bubble" data-marker-icon-code></pre>
+  </InfoBubble>
+</SampleLayout>
+
+<script>
+  import { ImageIcon, createGeoPoint, createMarkerState, type MarkerState } from '@mapconductor/js-sdk-core';
+  import { getInfoBubble, getMarkers } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { loadingOverlay } from '../../lib/controls';
+  import {
+    DEFAULT_MARKER_ICON_URL,
+    HUMAN_ICON_URL,
+    LAUNCHER_ICON_URL,
+    THUMBNAIL_PHOTO_URL,
+    WEATHER_ICON_URL,
+    labeledMarkerImage,
+    loadImage,
+    markerDefinitions,
+    rasterizedDataUrl,
+  } from './markerIconsDefinitions';
+
+  onSamplePage('marker', ({ map, signal }) => {
+    const markers = getMarkers('marker-icons');
+    Object.assign(markers, loadingOverlay('marker-icons-loading').bind('markers'));
+    const bubble = getInfoBubble('marker-icons-bubble');
+    const code = bubble.querySelector<HTMLElement>('[data-marker-icon-code]')!;
+
+    const select = (state: MarkerState | null) => {
+      if (state && typeof state.extra !== 'string') state = null;
+      if (state) code.textContent = state.extra as unknown as string;
+      bubble.marker = state;
+    };
+    map.onMapClick = () => select(null);
+
+    // The Vue page builds the list at once (fallback URLs) and rebuilds it as each
+    // image arrives. Here it is built once, when they are all in: the same end
+    // result. Workaround (SDK): an icon whose image URL settles while its marker
+    // is being added is never redrawn -- `new ImageIcon(dataUrl)` added to a ready
+    // map stays blank, and a later same-id update does not fix it. So the weather
+    // URL is read first (warmUp) and the page's ImageIcon is made already loaded.
+    const warmUp = new ImageIcon(WEATHER_ICON_URL);
+    void Promise.all([
+      loadImage(HUMAN_ICON_URL, signal),
+      loadImage(LAUNCHER_ICON_URL, signal),
+      rasterizedDataUrl(WEATHER_ICON_URL, signal),
+      rasterizedDataUrl(DEFAULT_MARKER_ICON_URL, signal),
+      rasterizedDataUrl(THUMBNAIL_PHOTO_URL, signal),
+      new Promise<void>((resolve) => { if (!warmUp.onceImageSettled(resolve)) resolve(); }),
+    ]).then(([human, launcher, weatherPng, defaultMarkerPng, thumbnailPng]) => {
+      if (signal.aborted) return;
+      const definitions = markerDefinitions({
+        human, launcher, weatherPng, defaultMarkerPng, thumbnailPng, label: labeledMarkerImage('Label'),
+      });
+      markers.states = definitions.map(({ id, lat, lng, icon, extra }) => createMarkerState({
+        id,
+        position: createGeoPoint({ latitude: lat, longitude: lng }),
+        icon,
+        extra,
+        onClick: (state) => select(state),
+      }));
+    });
+    return () => select(null);
+  });
+</script>

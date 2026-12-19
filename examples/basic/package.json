@@ -1,0 +1,40 @@
+{
+  "name": "@mapconductor/example-astro-basic",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check"
+  },
+  "dependencies": {
+    "@mapconductor/astro-for-maplibre": "*",
+    "@mapconductor/astro-geojson": "*",
+    "@mapconductor/astro-heatmap": "*",
+    "@mapconductor/astro-kml": "*",
+    "@mapconductor/astro-marker-clustering": "*",
+    "@mapconductor/astro-pmtiles": "*",
+    "@mapconductor/astro-sdk": "*",
+    "@mapconductor/astro-vectortile": "*",
+    "@mapconductor/js-icons": "*",
+    "@mapconductor/js-icons-jp": "*",
+    "@mapconductor/js-icons-us": "*",
+    "@mapconductor/js-icons-weather": "*",
+    "@mapconductor/js-sdk-core": "*",
+    "@mapconductor/js-vectorstyle": "*",
+    "@zip.js/zip.js": "^2.27.0",
+    "astro": "^7.5.2",
+    "firebase": "^13.5.1",
+    "maplibre-gl": "^6.17.0",
+    "prismjs": "^1.30.0",
+    "three": "^0.185.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "*",
+    "@types/prismjs": "^1.26.6",
+    "@types/three": "^0.185.4",
+    "playwright": "1.62.1",
+    "typescript": "^5.9.3"
+  }
+}

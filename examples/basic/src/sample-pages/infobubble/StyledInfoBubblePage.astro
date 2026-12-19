@@ -1,0 +1,103 @@
+---
+// The React / Vue examples' StyledInfoBubblePage (android StyledInfoBubblePage.kt /
+// ios StyledInfoBubblePage.swift): one marker with an always-open bubble, and a
+// panel of 8-colour swatch rows (bubble fill / bubble stroke / text / marker)
+// plus sliders for the stroke width and the marker scale (0.5 - 2.0, step 0.25).
+import { Marker, InfoBubble, DefaultMarkerIcon, createGeoPoint } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import SliderControl from '../../components/SliderControl.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+
+// Shared by the 4 rows. White and black are in it, so the defaults (white fill,
+// black text) are picked from the same row.
+const PALETTE = ['#ffffff', '#111827', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7'];
+
+const ROWS = [
+  { key: 'fill', selected: '#ffffff', label: t({ en: 'Fill', ja: '塗り', 'es-419': 'Relleno', de: 'Füllung', th: 'สีเติม', hi: 'भराव' }) },
+  { key: 'stroke', selected: '#111827', label: t({ en: 'Stroke', ja: '枠線', 'es-419': 'Trazo', de: 'Kontur', th: 'เส้นขอบ', hi: 'रेखा' }) },
+  { key: 'font', selected: '#111827', label: t({ en: 'Font', ja: '文字', 'es-419': 'Fuente', de: 'Schrift', th: 'ตัวอักษร', hi: 'फ़ॉन्ट' }) },
+  { key: 'marker', selected: '#ef4444', label: t({ en: 'Marker', ja: 'マーカー', 'es-419': 'Marcador', de: 'Marker', th: 'มาร์กเกอร์', hi: 'मार्कर' }) },
+];
+---
+<SampleLayout page="info-bubble-styled" provider={provider} language={language}
+  initialCamera={{ lat: 35.6812, lng: 139.7671, zoom: 14 }}>
+  <Marker map={MAP_ID} id="styled-bubble-marker" position={createGeoPoint({ latitude: 35.6812, longitude: 139.7671 })}
+    icon={new DefaultMarkerIcon({ fillColor: '#ef4444', scale: 1 })} />
+  <InfoBubble map={MAP_ID} id="styled-bubble" marker="styled-bubble-marker"
+    bubbleColor="#ffffff" borderColor="#111827" borderWidth={2} cornerRadius={6} contentPadding={10}>
+    <div data-styled-bubble-text style="color:#111827;font-size:14px;font-weight:600;white-space:nowrap">
+      {t({
+        en: 'Custom Styled Bubble',
+        ja: 'カスタムスタイル吹き出し',
+        'es-419': 'Globo con estilo personalizado',
+        de: 'Eigens gestaltete Sprechblase',
+        th: 'บับเบิลที่จัดสไตล์เอง',
+        hi: 'अपनी स्टाइल वाला बबल',
+      })}
+    </div>
+  </InfoBubble>
+  <ControlPanel title={t({ en: 'Styled Bubble', ja: 'スタイル付き吹き出し', 'es-419': 'Globo con estilo', de: 'Gestaltete Sprechblase', th: 'บับเบิลแบบมีสไตล์', hi: 'स्टाइल वाला बबल' })}>
+    {ROWS.map((row) => (
+      <div class="swatch-row" data-swatch-row={row.key}>
+        <span class="swatch-row-label">{row.label}</span>
+        <div class="swatch-row-colors">
+          {PALETTE.map((color) => (
+            <button type="button" class:list={['color-swatch', { selected: row.selected === color }]}
+              style={`background:${color}`} aria-label={`${row.label} ${color}`}
+              data-testid={`swatch-${row.label}-${color}`} data-color={color}></button>
+          ))}
+        </div>
+      </div>
+    ))}
+    <SliderControl id="styled-stroke-width"
+      label={t({ en: 'Stroke Width', ja: '枠線幅', 'es-419': 'Grosor del trazo', de: 'Linienbreite', th: 'ความหนาเส้น', hi: 'रेखा की मोटाई' })}
+      value={2} min={0.5} max={2} step={0.25} decimals={2} />
+    <SliderControl id="styled-marker-scale"
+      label={t({ en: 'Marker Scale', ja: 'マーカースケール', 'es-419': 'Escala del marcador', de: 'Marker-Skalierung', th: 'ขนาดมาร์กเกอร์', hi: 'मार्कर स्केल' })}
+      value={1} min={0.5} max={2} step={0.25} decimals={2} />
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import { DefaultMarkerIcon } from '@mapconductor/js-sdk-core';
+  import { getInfoBubble, getMarkerState } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { onSlider } from '../../lib/controls';
+
+  onSamplePage('info-bubble-styled', ({ signal }) => {
+    const marker = getMarkerState('styled-bubble-marker');
+    const bubbleEl = getInfoBubble('styled-bubble');
+    // The bubble's look is CSS custom properties on its box; set inline, they win
+    // over the rule the props made (Vue re-mounts the bubble with new props).
+    const box = bubbleEl.querySelector<HTMLElement>('.mc-info-bubble')!;
+    const text = bubbleEl.querySelector<HTMLElement>('[data-styled-bubble-text]')!;
+    let markerColor = '#ef4444';
+    let markerScale = 1;
+    const updateMarker = () => { marker.icon = new DefaultMarkerIcon({ fillColor: markerColor, scale: markerScale }); };
+
+    const apply: Record<string, (color: string) => void> = {
+      fill: (color) => box.style.setProperty('--mc-bubble-color', color),
+      stroke: (color) => box.style.setProperty('--mc-bubble-border-color', color),
+      font: (color) => { text.style.color = color; },
+      marker: (color) => { markerColor = color; updateMarker(); },
+    };
+    for (const row of document.querySelectorAll<HTMLElement>('[data-swatch-row]')) {
+      const key = row.dataset['swatchRow']!;
+      for (const swatch of row.querySelectorAll<HTMLButtonElement>('[data-color]')) {
+        swatch.addEventListener('click', () => {
+          for (const other of row.querySelectorAll('.color-swatch')) other.classList.toggle('selected', other === swatch);
+          apply[key]?.(swatch.dataset['color']!);
+        }, { signal });
+      }
+    }
+    onSlider('styled-stroke-width', (value) => box.style.setProperty('--mc-bubble-border-width', `${value}px`), signal);
+    onSlider('styled-marker-scale', (value) => { markerScale = value; updateMarker(); }, signal);
+    updateMarker();
+  });
+</script>

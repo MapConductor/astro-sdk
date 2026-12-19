@@ -1,0 +1,27 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import { MapLibreMapView, MapLibreDesign } from '@mapconductor/astro-for-maplibre';
+import { Marker } from '@mapconductor/astro-sdk';
+const { title } = Astro.props;
+---
+<html><head><meta charset="utf-8" /><title>{title}</title><ClientRouter /></head><body>
+<nav><a id="to-a" href="/dev/persist-a">A</a> <a id="to-b" href="/dev/persist-b">B</a></nav>
+<h1 id="title">{title}</h1>
+<div style="height:400px">
+<MapLibreMapView id="map" mapDesignType={MapLibreDesign.OsmBrightJa} transition:persist="map"
+  cameraPosition={{ position: { latitude: 36.2387, longitude: 137.9690 }, zoom: 13 }}>
+  <Marker id="persist-marker" position={{ latitude: 36.2387, longitude: 137.9690 }} />
+</MapLibreMapView>
+</div>
+<slot />
+<script>
+  import { MapViewElement } from '@mapconductor/astro-sdk/client';
+  // Counts map creations across navigations (the smoke test reads it).
+  const w = window as any;
+  if (!w.__mcCount) {
+    w.__mcCount = { mounted: 0 };
+    document.addEventListener('mc-map-ready', () => { w.__mcCount.mounted++; }, true);
+  }
+  void MapViewElement;
+</script>
+</body></html>

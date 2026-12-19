@@ -1,0 +1,37 @@
+---
+// The React / Vue examples' SimpleInfoBubblePage: one marker over San Francisco
+// with a text bubble, open at first. A marker click opens it, a map click closes
+// it (the bubble is anchored from the script, so it can be hidden).
+import { Marker, InfoBubble, ColorDefaultIcon, createGeoPoint } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import { MAP_ID } from '../../lib/mapId';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+
+const SAN_FRANCISCO = createGeoPoint({ latitude: 37.7749, longitude: -122.4194 });
+const TEXT = 'San Francisco - The Golden Gate City';
+---
+<SampleLayout page="info-bubble-simple" provider={provider} language={language}
+  initialCamera={{ lat: 37.7749, lng: -122.4194, zoom: 10 }}>
+  <Marker map={MAP_ID} id="simple-text-bubble" position={SAN_FRANCISCO} extra={TEXT}
+    icon={new ColorDefaultIcon({ fillColor: '#2563eb', label: 'SF', labelTextColor: '#ffffff' })} />
+  <InfoBubble map={MAP_ID} id="simple-bubble">
+    <div class="bubble-content simple-text-bubble">{TEXT}</div>
+  </InfoBubble>
+</SampleLayout>
+
+<script>
+  import { getInfoBubble, getMarkerState } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+
+  onSamplePage('info-bubble-simple', ({ map }) => {
+    const marker = getMarkerState('simple-text-bubble');
+    const bubble = getInfoBubble('simple-bubble');
+    marker.onClick = (state) => { bubble.marker = state; };
+    map.onMapClick = () => { bubble.marker = null; };
+    // Open at first, as selectedMarkerId starts on this marker.
+    bubble.marker = marker;
+    return () => { bubble.marker = null; };
+  });
+</script>

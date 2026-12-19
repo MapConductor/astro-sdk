@@ -1,0 +1,21 @@
+---
+// The examples' SliderControl. The page script listens with onSlider(id, ...).
+// The shown value is formatted here (decimals + suffix): a format function
+// cannot cross from the server.
+interface Props { id: string; label: string; value: number; min: number; max: number; step?: number; decimals?: number; suffix?: string; prefix?: string }
+const { id, label, value, min, max, step = 0.01, decimals = 1, suffix = '', prefix = '' } = Astro.props;
+---
+<div class="slider-control" id={id} data-slider data-decimals={decimals} data-suffix={suffix} data-prefix={prefix}>
+  <div class="slider-label"><span>{label}</span><span data-slider-value>{prefix}{value.toFixed(decimals)}{suffix}</span></div>
+  <input type="range" min={min} max={max} step={step} value={value} />
+</div>
+<script>
+  document.addEventListener('astro:page-load', () => {
+    for (const slider of document.querySelectorAll<HTMLElement>('[data-slider]')) {
+      const input = slider.querySelector<HTMLInputElement>('input')!;
+      const out = slider.querySelector<HTMLElement>('[data-slider-value]')!;
+      const { decimals = '1', suffix = '', prefix = '' } = slider.dataset;
+      input.addEventListener('input', () => { out.textContent = `${prefix}${parseFloat(input.value).toFixed(Number(decimals))}${suffix}`; });
+    }
+  });
+</script>

@@ -1,0 +1,17 @@
+---
+// VectorTileLayer: react-vectortile / vue-vectortile's VectorTileLayer. The
+// props are initial values; a script changes them through
+// getVectorTileLayer(id) (`.styleDocument`, `.rules`, `.opacity`, `.asBasemap`, ...)
+// and listens with `.onDiagnostics = (messages) => ...`.
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+import type { VectorTileLayerParams } from './VectorTileLayerElement';
+
+interface Props extends VectorTileLayerParams {
+  id?: string;
+  /** Id of the map, when this is written outside it. */
+  map?: string;
+}
+const { id, map, ...params } = Astro.props;
+---
+<mc-vector-tile-layer id={id} map={map} params={encodeParams(params)} hidden></mc-vector-tile-layer>
+<script>import '@mapconductor/astro-vectortile/client';</script>

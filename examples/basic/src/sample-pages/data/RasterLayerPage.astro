@@ -1,0 +1,90 @@
+---
+// The React / Vue examples' RasterLayerPage: a GSI (国土地理院) raster layer
+// over the map, its layer chosen from a select and its opacity from a slider.
+//
+// `?probeHeaders=1` is the header measurement mode: only a same-origin probe
+// layer (with userAgent / extraHeaders), no GSI tiles and no controls. A
+// same-origin relative path keeps CORS preflights out of what is measured; the
+// values are the android-sdk / ios-sdk measurement pages'.
+import { RasterLayer, RasterLayerSource } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import SliderControl from '../../components/SliderControl.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import { GSI_RELIEF_ATTRIBUTION_RULES } from '../../gsiAttributions';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+const TILE_SIZE = 256;
+const reliefSource = RasterLayerSource.UrlTemplate({
+  template: 'https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png',
+  tileSize: TILE_SIZE,
+  minZoom: 5,
+  maxZoom: 15,
+  attributionRules: [...GSI_RELIEF_ATTRIBUTION_RULES],
+});
+---
+<SampleLayout page="raster-layer" provider={provider} language={language} initialCamera={{ lat: 35.6812, lng: 139.7671, zoom: 7 }}>
+  <RasterLayer map={MAP_ID} id="gsi-raster" opacity={0.75}
+    source={reliefSource} />
+  <ControlPanel id="raster-layer-controls" title={t({ en: 'Raster Layer', ja: 'ラスターレイヤー', 'es-419': 'Capa ráster', de: 'Rasterebene', th: 'เลเยอร์ราสเตอร์', hi: 'रास्टर लेयर' })}>
+    <label class="slider-control">
+      <span class="slider-label">{t({ en: 'GSI layer', ja: '国土地理院レイヤー', 'es-419': 'Capa del GSI', de: 'GSI-Ebene', th: 'เลเยอร์ GSI', hi: 'GSI लेयर' })}</span>
+      <select id="gsi-layer-select">
+        <option value="relief" selected>{t({ en: 'Relief map', ja: '色別標高図', 'es-419': 'Mapa de relieve', de: 'Reliefkarte', th: 'แผนที่ความสูงแบบแยกสี', hi: 'उच्चावच मानचित्र' })}</option>
+        <option value="standard">{t({ en: 'Standard map', ja: '標準地図（電子国土基本図）', 'es-419': 'Mapa estándar', de: 'Standardkarte', th: 'แผนที่มาตรฐาน', hi: 'मानक मानचित्र' })}</option>
+      </select>
+    </label>
+    <SliderControl id="raster-opacity" label={t({ en: 'Opacity', ja: '透明度', 'es-419': 'Opacidad', de: 'Deckkraft', th: 'ความทึบ', hi: 'अपारदर्शिता' })}
+      value={0.75} min={0} max={1} />
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import { RasterLayerSource, createRasterLayerState, type RasterLayerState } from '@mapconductor/js-sdk-core';
+  import { getRasterLayerState } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { onSlider } from '../../lib/controls';
+  import { GSI_RELIEF_ATTRIBUTION_RULES, GSI_STANDARD_ATTRIBUTION_RULES } from '../../gsiAttributions';
+  import { addHeaderProbe } from './rasterProbe';
+
+  const TILE_SIZE = 256;
+
+  function gsiSource(layer: string): RasterLayerSource {
+    return layer === 'relief'
+      ? RasterLayerSource.UrlTemplate({
+          template: 'https://cyberjapandata.gsi.go.jp/xyz/relief/{z}/{x}/{y}.png',
+          tileSize: TILE_SIZE,
+          minZoom: 5,
+          maxZoom: 15,
+          attributionRules: [...GSI_RELIEF_ATTRIBUTION_RULES],
+        })
+      : RasterLayerSource.UrlTemplate({
+          template: 'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png',
+          tileSize: TILE_SIZE,
+          minZoom: 5,
+          maxZoom: 18,
+          attributionRules: [...GSI_STANDARD_ATTRIBUTION_RULES],
+        });
+  }
+
+  onSamplePage('raster-layer', ({ signal }) => {
+    // 計測モードでは GSI のタイルを出さない。実在のサーバへの要求が混ざると、
+    // 記録したヘッダがどのレイヤのものか区別できなくなる。
+    if (new URLSearchParams(window.location.search).get('probeHeaders') === '1') {
+      return addHeaderProbe(document.getElementById('gsi-raster')!, document.getElementById('raster-layer-controls')!);
+    }
+    const element = document.getElementById('gsi-raster') as HTMLElement & { state: RasterLayerState };
+    const select = document.getElementById('gsi-layer-select') as HTMLSelectElement;
+    select.value = 'relief';
+    // A new state for the other layer, as the Vue page's computed makes one: the
+    // map's attribution follows rasters added and removed, not a source changed
+    // in place (MapViewElement does not re-lay it out on updateRasterLayer).
+    select.addEventListener('change', () => {
+      element.state = createRasterLayerState({ id: 'gsi-raster', source: gsiSource(select.value), opacity: getRasterLayerState('gsi-raster').opacity });
+    }, { signal });
+    onSlider('raster-opacity', (value) => { getRasterLayerState('gsi-raster').opacity = value; }, signal);
+  });
+</script>

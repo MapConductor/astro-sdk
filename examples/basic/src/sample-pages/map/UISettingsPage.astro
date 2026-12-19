@@ -1,0 +1,73 @@
+---
+// The React / Vue examples' UISettingsPage: checkboxes that switch the map's
+// gestures through state.uiSettings.
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import { i18n, type Phrase } from '../../samples/i18n';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+
+const GESTURES: { key: string; label: Phrase }[] = [
+  { key: 'scrollGesture', label: { en: 'Pan', ja: 'スクロール', 'es-419': 'Desplazar', de: 'Verschieben', th: 'การเลื่อน', hi: 'पैन' } },
+  { key: 'zoomGesture', label: { en: 'Zoom', ja: 'ズーム', 'es-419': 'Zoom', de: 'Zoom', th: 'ซูม', hi: 'ज़ूम' } },
+  { key: 'rotateGesture', label: { en: 'Rotate', ja: '回転', 'es-419': 'Rotar', de: 'Drehen', th: 'การหมุน', hi: 'घुमाव' } },
+  { key: 'tiltGesture', label: { en: 'Tilt', ja: '傾き', 'es-419': 'Inclinación', de: 'Neigung', th: 'การเอียง', hi: 'झुकाव' } },
+];
+---
+<SampleLayout page="ui-settings" provider={provider} language={language}
+  initialCamera={{ lat: 35.681236, lng: 139.767125, zoom: 14 }}>
+  <ControlPanel title={t({ en: 'Gestures', ja: 'ジェスチャ', 'es-419': 'Gestos', de: 'Gesten', th: 'ท่าทางสัมผัส', hi: 'जेस्चर' })}>
+    {GESTURES.map(({ key, label }) => (
+      <label class="checkbox-control">
+        <input type="checkbox" data-gesture={key} checked />
+        <span>{t(label)}</span>
+      </label>
+    ))}
+    <p class="control-panel-note">
+      {t({
+        en: 'A provider that cannot honour a flag logs a one-time warning to the console.',
+        ja: 'フラグを反映できないプロバイダは、コンソールに一度だけ警告を出します。',
+        'es-419': 'Un proveedor que no puede aplicar una opción escribe una advertencia única en la consola.',
+        de: 'Ein Anbieter, der ein Flag nicht umsetzen kann, schreibt einmalig eine Warnung in die Konsole.',
+        th: 'ผู้ให้บริการที่ทำตามแฟล็กไม่ได้จะเขียนคำเตือนลงคอนโซลเพียงครั้งเดียว',
+        hi: 'जो प्रोवाइडर किसी फ़्लैग को नहीं मान सकता, वह कंसोल में एक बार चेतावनी लिखता है।',
+      })}
+    </p>
+  </ControlPanel>
+  <div data-testid="camera-readout" id="ui-settings-camera-readout" style="display: none;"></div>
+</SampleLayout>
+
+<script>
+  import { MapUISettings, type MapCameraPosition } from '@mapconductor/js-sdk-core';
+  import { onSamplePage } from '../../lib/samplePage';
+
+  type GestureKey = keyof MapUISettings;
+
+  onSamplePage('ui-settings', ({ map, state, signal }) => {
+    let settings: MapUISettings = { ...MapUISettings.Default };
+    // Assigning to `uiSettings` pushes the flags straight to the map.
+    for (const input of document.querySelectorAll<HTMLInputElement>('[data-gesture]')) {
+      const key = input.dataset['gesture'] as GestureKey;
+      input.checked = settings[key];
+      input.addEventListener('change', () => {
+        settings = { ...settings, [key]: input.checked };
+        state.uiSettings = settings;
+      }, { signal });
+    }
+
+    // Published so a browser test can tell whether a gesture actually moved the
+    // map — the same trick the Android and iOS sample pages use.
+    const readout = document.getElementById('ui-settings-camera-readout')!;
+    map.onCameraMove = (next: MapCameraPosition) => {
+      readout.textContent = [next.position.latitude, next.position.longitude, next.zoom, next.bearing, next.tilt]
+        .map((value) => value.toFixed(4)).join(',');
+    };
+
+    // The map is shared with the other pages (the runtime does not reset uiSettings).
+    return () => {
+      state.uiSettings = { ...MapUISettings.Default };
+    };
+  });
+</script>

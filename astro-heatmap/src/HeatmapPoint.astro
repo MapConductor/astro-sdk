@@ -1,0 +1,18 @@
+---
+// HeatmapPoint: one point of the enclosing <HeatmapOverlay> (or `overlay="id"`).
+// The id is the HeatmapPointState's id.
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+import type { GeoPointInterface } from '@mapconductor/js-sdk-core';
+
+interface Props {
+  id?: string;
+  /** Id of the overlay, when this is written outside it. */
+  overlay?: string;
+  position: GeoPointInterface;
+  weight?: number;
+}
+const { id, overlay, position, weight } = Astro.props;
+const params = { position: { latitude: position.latitude, longitude: position.longitude }, ...(weight !== undefined ? { weight } : {}) };
+---
+<mc-heatmap-point id={id} overlay={overlay} params={encodeParams(params)} hidden></mc-heatmap-point>
+<script>import '@mapconductor/astro-heatmap/client';</script>

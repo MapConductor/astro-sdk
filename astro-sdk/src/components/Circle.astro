@@ -1,0 +1,12 @@
+---
+// Circle: android-sdk's Circle(...) / Circle(state). Writes <mc-circle> and its
+// props as one JSON attribute; the element builds the state in the browser.
+import { encodeParams } from '../codec';
+import '../values';
+import type { CircleProps } from './types';
+type Props = CircleProps;
+const { id, map, ...rest } = Astro.props as Props & { state?: unknown };
+const params = 'state' in rest ? (rest as { state: unknown }).state : rest;
+---
+<mc-circle id={id} map={map} params={encodeParams(params)} hidden></mc-circle>
+<script>import '../client/index';</script>

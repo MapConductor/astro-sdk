@@ -1,0 +1,164 @@
+---
+// The React / Vue examples' VectorTileLayerPage: a MapLibre vector style drawn
+// as raster tiles and repainted live. Changing a colour replaces the style and
+// re-rasterises the tiles already in memory -- no vector tile is fetched again.
+// The style JSON is fetched by the script (as the Vue page does) and handed to
+// the layer; until then the layer draws nothing.
+import { VectorTileLayer } from '@mapconductor/astro-vectortile';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import SliderControl from '../../components/SliderControl.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import { CATEGORY_LABELS, CATEGORY_ORDER, DEFAULT_PALETTE, TINTED, type ColourCategory } from './vectorTileCategoryData';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+const isTinted = (category: string): category is ColourCategory => TINTED.includes(category as ColourCategory);
+---
+<SampleLayout page="vector-tile" provider={provider} language={language} initialCamera={{ lat: 35.6812, lng: 139.7671, zoom: 12 }}>
+  <VectorTileLayer map={MAP_ID} id="vector-tile-layer" opacity={1} />
+  <ControlPanel title={t({
+    en: 'Vector Tile Layer',
+    ja: 'ベクタータイルレイヤー',
+    'es-419': 'Capa de teselas vectoriales',
+    de: 'Vektorkachel-Ebene',
+    th: 'เลเยอร์เวกเตอร์ไทล์',
+    hi: 'वेक्टर टाइल लेयर',
+  })}>
+    <label class="checkbox-control">
+      <input type="checkbox" id="vector-tile-as-basemap" />
+      <span>{t({
+        en: 'As basemap (hide the provider\'s own)',
+        ja: 'ベースマップとして使う（プロバイダの地図を隠す）',
+        'es-419': 'Como mapa base (ocultar el del proveedor)',
+        de: 'Als Basiskarte (die des Anbieters ausblenden)',
+        th: 'ใช้เป็นแผนที่ฐาน (ซ่อนของผู้ให้บริการ)',
+        hi: 'बेसमैप के रूप में (प्रदाता का छिपाएँ)',
+      })}</span>
+    </label>
+    {CATEGORY_ORDER.map((category) => (
+      <div class="slider-control">
+        <span class="slider-label">
+          <label class="category-visibility">
+            <input type="checkbox" checked data-category-visible={category} />
+            <span>{t(CATEGORY_LABELS[category])}</span>
+          </label>
+        </span>
+        {isTinted(category) && (
+          <input type="color" aria-label={t(CATEGORY_LABELS[category])} value={DEFAULT_PALETTE[category]} data-category-colour={category} />
+        )}
+      </div>
+    ))}
+    <SliderControl id="vector-tile-strength" label={t({
+      en: 'Tint strength',
+      ja: '色の強さ',
+      'es-419': 'Intensidad del tinte',
+      de: 'Farbstärke',
+      th: 'ความเข้มของสี',
+      hi: 'रंग की तीव्रता',
+    })} value={0.6} min={0} max={1} />
+    <SliderControl id="vector-tile-opacity" label={t({
+      en: 'Opacity',
+      ja: '透明度',
+      'es-419': 'Opacidad',
+      de: 'Deckkraft',
+      th: 'ความทึบ',
+      hi: 'अपारदर्शिता',
+    })} value={1} min={0} max={1} />
+    <p class="control-panel-note" data-vector-tile-note>{t({
+      en: 'Recolouring reuses the vector tiles already fetched — only the rasterisation is redone. Unticking a category hides its layers, so they are never drawn. Labels ride on a second, transparent layer above the ground.',
+      ja: '色の変更は取得済みのベクタータイルを再利用し、ラスタライズだけをやり直します。チェックを外した種別はレイヤーごと非表示になり、描画されません。ラベルは地物の上に重なる透明なレイヤーに描かれます。',
+      'es-419': 'Recolorear reutiliza las teselas vectoriales ya descargadas: solo se rehace la rasterización. Las etiquetas van en una segunda capa transparente sobre el terreno.',
+      de: 'Das Umfärben nutzt die bereits geladenen Vektorkacheln weiter — nur die Rasterung wird wiederholt. Beschriftungen liegen auf einer zweiten, transparenten Ebene darüber.',
+      th: 'การเปลี่ยนสีใช้เวกเตอร์ไทล์ที่ดาวน์โหลดไว้แล้ว โดยทำแรสเตอร์ใหม่เท่านั้น ป้ายชื่อวาดบนเลเยอร์โปร่งใสอีกชั้นที่ซ้อนอยู่ด้านบน',
+      hi: 'रंग बदलने पर पहले से लाई गई वेक्टर टाइलें ही दोबारा उपयोग होती हैं — केवल रैस्टराइज़ेशन दोहराया जाता है। लेबल ऊपर एक अलग पारदर्शी लेयर पर बनते हैं।',
+    })}</p>
+    <p class="control-panel-note" data-vector-tile-diagnostics hidden></p>
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import { getVectorTileLayer } from '@mapconductor/astro-vectortile/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { onSlider, onToggle } from '../../lib/controls';
+  import { showBasemap } from './vectorTileBasemap';
+  import { styleRulesFor } from './vectorTileCategories';
+  import { CATEGORY_ORDER, DEFAULT_PALETTE, type Category, type ColourCategory, type Palette } from './vectorTileCategoryData';
+
+  /**
+   * OpenStreetMap data in the Shortbread schema, which is what lets the SDK give
+   * every layer a role: a layer names a standard source layer, so the water can
+   * be found without knowing this particular style's layer ids.
+   */
+  const STYLE_URL = 'https://tiles.versatiles.org/assets/styles/colorful/style.json';
+
+  onSamplePage('vector-tile', ({ state, signal, t }) => {
+    const layer = getVectorTileLayer('vector-tile-layer');
+    const note = document.querySelector<HTMLElement>('[data-vector-tile-note]')!;
+    const diagnosticsEl = document.querySelector<HTMLElement>('[data-vector-tile-diagnostics]')!;
+    const strengthInput = document.querySelector<HTMLInputElement>('#vector-tile-strength input')!;
+
+    let palette: Palette = { ...DEFAULT_PALETTE };
+    const hidden = Object.fromEntries(CATEGORY_ORDER.map((c) => [c, false])) as Record<Category, boolean>;
+    let strength = parseFloat(strengthInput.value);
+
+    layer.onDiagnostics = (messages) => {
+      if (signal.aborted) return;
+      diagnosticsEl.textContent = messages.join(' / ');
+      diagnosticsEl.hidden = messages.length === 0;
+    };
+
+    // The knobs, as the rules handed to the layer: recomputed only when one of
+    // them changes (a slider emits on every frame).
+    const applyRules = () => { layer.rules = styleRulesFor(hidden, palette, strength); };
+    applyRules();
+
+    fetch(STYLE_URL, { signal })
+      .then((response) => response.json())
+      .then((json: object) => {
+        if (!signal.aborted) layer.styleDocument = json;
+      })
+      .catch((error: unknown) => {
+        if (signal.aborted) return;
+        const failure = String(error);
+        note.textContent = t({
+          en: `The style could not be loaded: ${failure}`,
+          ja: `スタイルを読み込めませんでした: ${failure}`,
+          'es-419': `No se pudo cargar el estilo: ${failure}`,
+          de: `Der Stil konnte nicht geladen werden: ${failure}`,
+          th: `ไม่สามารถโหลดสไตล์ได้: ${failure}`,
+          hi: `स्टाइल लोड नहीं हो सकी: ${failure}`,
+        });
+      });
+
+    showBasemap(state, true);
+    onToggle('vector-tile-as-basemap', (checked) => {
+      layer.asBasemap = checked;
+      showBasemap(state, !checked);
+    }, signal);
+
+    for (const input of document.querySelectorAll<HTMLInputElement>('[data-category-visible]')) {
+      const category = input.dataset['categoryVisible'] as Category;
+      input.addEventListener('change', () => {
+        hidden[category] = !input.checked;
+        const colour = document.querySelector<HTMLInputElement>(`[data-category-colour="${category}"]`);
+        if (colour) colour.disabled = hidden[category];
+        applyRules();
+      }, { signal });
+    }
+    for (const input of document.querySelectorAll<HTMLInputElement>('[data-category-colour]')) {
+      const category = input.dataset['categoryColour'] as ColourCategory;
+      input.addEventListener('input', () => {
+        palette = { ...palette, [category]: input.value };
+        applyRules();
+      }, { signal });
+    }
+    onSlider('vector-tile-strength', (value) => { strength = value; applyRules(); }, signal);
+    onSlider('vector-tile-opacity', (value) => { layer.opacity = value; }, signal);
+
+    // The page's own choice must not follow the shared map onto other pages.
+    return () => showBasemap(state, true);
+  });
+</script>

@@ -1,0 +1,49 @@
+---
+// The React / Vue examples' RichContentBubblePage: Golden Gate Park with a
+// bubble holding a name, a description and a star rating, open at first.
+// A marker click opens it, a map click closes it.
+import { Marker, InfoBubble, ColorDefaultIcon, createGeoPoint } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import { MAP_ID } from '../../lib/mapId';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+
+const info = {
+  name: 'Golden Gate Park',
+  description: 'A large urban park with gardens, museums, and recreational areas.',
+  rating: 4.5,
+};
+---
+<SampleLayout page="info-bubble-rich" provider={provider} language={language}
+  initialCamera={{ lat: 37.7749, lng: -122.4194, zoom: 10 }}>
+  <Marker map={MAP_ID} id="golden-gate-park" extra={info}
+    position={createGeoPoint({ latitude: 37.7694, longitude: -122.4862 })}
+    icon={new ColorDefaultIcon({ fillColor: '#22c55e', label: '🌳' })} />
+  <InfoBubble map={MAP_ID} id="rich-bubble" bubbleColor="#ffffff" borderColor="#000000" contentPadding={16} cornerRadius={12}>
+    <div class="rich-location-bubble">
+      <strong>{info.name}</strong>
+      <p>{info.description}</p>
+      <div class="rating-row" aria-label={`${info.rating} out of 5`}>
+        <span class="rating-stars">
+          {[0, 1, 2, 3, 4].map((index) => <span class={index < Math.floor(info.rating) ? 'filled' : ''}>★</span>)}
+        </span>
+        <span>{info.rating}/5</span>
+      </div>
+    </div>
+  </InfoBubble>
+</SampleLayout>
+
+<script>
+  import { getInfoBubble, getMarkerState } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+
+  onSamplePage('info-bubble-rich', ({ map }) => {
+    const marker = getMarkerState('golden-gate-park');
+    const bubble = getInfoBubble('rich-bubble');
+    marker.onClick = (state) => { bubble.marker = state; };
+    map.onMapClick = () => { bubble.marker = null; };
+    bubble.marker = marker;
+    return () => { bubble.marker = null; };
+  });
+</script>

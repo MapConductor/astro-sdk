@@ -1,0 +1,14 @@
+---
+// Polygons: android-sdk's Polygons(states), without one element per overlay.
+// The states go into a JSON script child; a page script replaces them with
+// getXxx(id).states = [...].
+import { encodeParams } from '../codec';
+import '../values';
+import type { PolygonState } from '@mapconductor/js-sdk-core';
+import type { CollectionProps } from './types';
+type Props = CollectionProps<PolygonState>;
+const { id, map, states } = Astro.props as Props;
+const json = encodeParams([...states]).replace(/</g, '\\u003c');
+---
+<mc-polygons id={id} map={map} hidden><script type="application/json" set:html={json} /></mc-polygons>
+<script>import '../client/index';</script>

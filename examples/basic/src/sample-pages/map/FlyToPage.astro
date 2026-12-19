@@ -1,0 +1,86 @@
+---
+// The React / Vue examples' FlyToPage. The icons are images the browser loads,
+// so the markers are made in the script (as the Vue page makes them once the
+// images arrive); the routes are plain polylines written here.
+import { Markers, Polylines, createPolylineState, createGeoPoint } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import Toggle from '../../components/Toggle.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import { CITIES, CONNECTIONS } from './flyToData';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+const position = (id: string) => {
+  const city = CITIES.find((c) => c.id === id)!;
+  return createGeoPoint({ latitude: city.latitude, longitude: city.longitude });
+};
+const polylines = CONNECTIONS.map((connection) => createPolylineState({
+  id: connection.id,
+  points: [position(connection.from), position(connection.to)],
+  strokeColor: connection.color,
+  strokeWidth: 3,
+  geodesic: false,
+}));
+---
+<SampleLayout page="fly-to" provider={provider} language={language} initialCamera={{ lat: 35.0, lng: 0.0, zoom: 3 }}>
+  <Polylines map={MAP_ID} id="fly-to-routes" states={polylines} />
+  <Markers map={MAP_ID} id="fly-to-cities" states={[]} />
+  <LoadingOverlay id="fly-to-loading" />
+  <ControlPanel title={t({ en: 'Fly To', ja: 'カメラ移動', 'es-419': 'Volar a un lugar', de: 'Kamerafahrt', th: 'การเคลื่อนกล้อง', hi: 'किसी बिंदु तक उड़ान' })}>
+    <Toggle id="fly-to-geodesic" label="geodesic" />
+    <div class="button-grid">
+      {CITIES.map((city) => <button type="button" data-fly-to={city.id}>{city.label}</button>)}
+    </div>
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import { ImageIcon, createGeoPoint, createMapCameraPosition, createMarkerState } from '@mapconductor/js-sdk-core';
+  import { getMarkers, getPolylines } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { loadingOverlay, onToggle } from '../../lib/controls';
+  import { CITIES } from './flyToData';
+
+  function loadImage(url: string): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error(`Failed to load icon: ${url}`));
+      image.src = url;
+    });
+  }
+
+  onSamplePage('fly-to', ({ state, signal }) => {
+    const markers = getMarkers('fly-to-cities');
+    Object.assign(markers, loadingOverlay('fly-to-loading').bind('markers'));
+    const routes = getPolylines('fly-to-routes');
+    const states = (icons: Map<string, ImageIcon>) => CITIES.map((city) => createMarkerState({
+      id: city.id,
+      position: createGeoPoint({ latitude: city.latitude, longitude: city.longitude }),
+      extra: city.label,
+      icon: icons.get(city.id) ?? null,
+    }));
+
+    Promise.all(CITIES.map(async (city) => [city.id, new ImageIcon(await loadImage(`/city-icons/${city.icon}`))] as const))
+      .then((entries) => new Map(entries), () => new Map<string, ImageIcon>())
+      .then((icons) => { if (!signal.aborted) markers.states = states(icons); });
+
+    onToggle('fly-to-geodesic', (geodesic) => {
+      for (const polyline of routes.states) polyline.geodesic = geodesic;
+    }, signal);
+
+    for (const button of document.querySelectorAll<HTMLButtonElement>('[data-fly-to]')) {
+      button.addEventListener('click', () => {
+        const city = CITIES.find((c) => c.id === button.dataset['flyTo'])!;
+        state.moveCameraTo(createMapCameraPosition({
+          position: createGeoPoint({ latitude: city.latitude, longitude: city.longitude }),
+          zoom: 13,
+        }), 1600);
+      }, { signal });
+    }
+  });
+</script>

@@ -1,0 +1,28 @@
+---
+// KMLLayer: react-kml / vue-kml's KMLLayer. Children are
+// <KMLFeature> / <KMLFeatures>. Callbacks (onClick, ...) are the
+// KMLLayerState's: build one in a script and assign getKMLLayer(id).state.
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+import type { KMLFeatureData } from '@mapconductor/js-kml';
+
+interface Props {
+  id?: string;
+  /** Id of the map, when this is written outside it. */
+  map?: string;
+  features?: KMLFeatureData[];
+  tileSize?: number;
+  trackFeatureUpdates?: boolean;
+  /** Initial layer style (KMLLayerState's fields). Colors are 0xAARRGGBB numbers. */
+  opacity?: number;
+  strokeColor?: number;
+  fillColor?: number;
+  strokeWidth?: number;
+  pointRadius?: number;
+  visible?: boolean;
+  minZoom?: number;
+  maxZoom?: number;
+}
+const { id, map, ...params } = Astro.props;
+---
+<mc-kml-layer id={id} map={map} params={encodeParams(params)} style="display:contents"><slot /></mc-kml-layer>
+<script>import '@mapconductor/astro-kml/client';</script>

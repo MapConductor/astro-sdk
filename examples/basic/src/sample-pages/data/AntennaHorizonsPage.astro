@@ -1,0 +1,192 @@
+---
+// The React / Vue examples' AntennaHorizonsPage (circle/antennas): the US cell
+// positions of OpenCellID (723,800 circles) in one <Circles>, filtered by carrier.
+import { Circles, InfoBubble } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import BelowMapCard from '../../components/BelowMapCard.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { MAP_ID } from '../../lib/mapId';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const CARRIERS = ['AT&T', 'T-Mobile / Sprint', 'Verizon', 'Others'];
+const COLORS = ['37,99,235', '219,39,119', '217,119,6', '100,116,139'];
+// Drawn for this sample in the carrier's circle colour (not the carriers' logos); the
+// Android and iOS samples ship the same drawing.
+const CARRIER_ICONS = ['att', 'tmobile', 'verizon', 'others'].map((name) => `/antennas/carrier-${name}.svg`);
+---
+<SampleLayout page="antenna-horizons" provider={provider} language={language} initialCamera={{ lat: 39, lng: -98, zoom: 4 }}>
+  <Circles map={MAP_ID} id="antenna-circles" states={[]} />
+  <LoadingOverlay id="antenna-loading" />
+  <InfoBubble map={MAP_ID} id="antenna-bubble"><div><span data-antenna-carrier></span><br />Cell position · Display radius: 500 m</div></InfoBubble>
+  <BelowMapCard slot="below-map" title="US cell positions (MCC 310–314)">
+    <div data-antenna-status>Loading OpenCellID data…</div>
+    <button type="button" data-antenna-alaska>Alaska</button>
+    <div style="display:flex;gap:6px;margin:8px 0">
+      {CARRIERS.map((name, index) => (
+        <button type="button" aria-pressed="true" title={name} data-carrier={index} data-color={COLORS[index]}
+          style={`flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;border-radius:8px;cursor:pointer;background:transparent;border:2px solid rgb(${COLORS[index]});color:inherit;font:inherit;font-size:12px;line-height:1.2;opacity:1`}>
+          <img src={CARRIER_ICONS[index]} alt="" width="32" height="32" />
+          {name}
+        </button>
+      ))}
+    </div>
+    <p>Cell positions shown as 500 m radius circles; not signal coverage. Showing all cells for the selected carriers. MCC 310–314; not a complete tower inventory.</p>
+    <div>Cell tower data from <a href="https://opencellid.org">OpenCellID</a> · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></div>
+  </BelowMapCard>
+</SampleLayout>
+
+<script>
+  import { createGeoPoint, createMapCameraPosition, createCircleState, type CircleEvent, type CircleState } from '@mapconductor/js-sdk-core';
+  import { getCircles } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { decodeAntennas, type Antenna } from './antennaData';
+  import { placeBubble } from './bostonOverlays';
+
+  const CARRIERS = ['AT&T', 'T-Mobile / Sprint', 'Verizon', 'Others'];
+  const COLORS = ['37,99,235', '219,39,119', '217,119,6', '100,116,139'];
+  const STROKE_COLORS = COLORS.map((color) => `rgba(${color},0.35)`);
+  const FILL_COLORS = COLORS.map((color) => `rgba(${color},0.65)`);
+  /** LoadingOverlay.vue: shorter loads finish before the dialog appears. */
+  const SHOW_DELAY_MS = 150;
+
+  onSamplePage('antenna-horizons', ({ state, map, signal }) => {
+    const circles = getCircles('antenna-circles');
+    const overlayEl = document.getElementById('antenna-loading')!;
+    const bubble = document.getElementById('antenna-bubble')!;
+    const status = document.querySelector<HTMLElement>('[data-antenna-status]')!;
+    const alaskaButton = document.querySelector<HTMLButtonElement>('[data-antenna-alaska]')!;
+    const carrierButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-carrier]')];
+
+    let data: Antenna[] | null = null;
+    let error = '';
+    let carriers = [0, 1, 2, 3];
+    let alaska = false;
+    let allStates: CircleState[] = [];
+    let states: CircleState[] = [];
+    let cancelled = false;
+    let sliceTimer: ReturnType<typeof setTimeout> | undefined;
+
+    // <LoadingOverlay :visible="loading.active || preparing" />
+    let adding = false;
+    let visible = false;
+    let showTimer: ReturnType<typeof setTimeout> | undefined;
+    const preparing = () => data != null && allStates.length !== data.length;
+    const updateOverlay = () => {
+      const next = adding || preparing();
+      if (next === visible) return;
+      visible = next;
+      clearTimeout(showTimer);
+      if (!next) { overlayEl.hidden = true; return; }
+      showTimer = setTimeout(() => { overlayEl.hidden = false; }, SHOW_DELAY_MS);
+    };
+    circles.onAddStart = () => { adding = true; updateOverlay(); };
+    circles.onAddEnd = () => { adding = false; updateOverlay(); };
+
+    const showTap = (antenna: Antenna | null) => {
+      if (antenna) bubble.querySelector('[data-antenna-carrier]')!.textContent = CARRIERS[antenna.carrier]!;
+      placeBubble(bubble, antenna ? createGeoPoint(antenna) : null);
+    };
+
+    const render = () => {
+      status.textContent = error || (!data ? 'Loading OpenCellID data…' : `${states.length.toLocaleString()} / ${data.length.toLocaleString()} circles`);
+      alaskaButton.textContent = alaska ? 'US overview' : 'Alaska';
+      for (const button of carrierButtons) {
+        const index = Number(button.dataset['carrier']);
+        const on = carriers.includes(index);
+        button.setAttribute('aria-pressed', String(on));
+        button.style.border = `2px solid ${on ? `rgb(${button.dataset['color']})` : 'transparent'}`;
+        button.style.opacity = on ? '1' : '0.45';
+        button.querySelector('img')!.style.filter = on ? '' : 'grayscale(1)';
+      }
+    };
+
+    // The Vue page's `states` computed and the watch that closes the bubble.
+    const applyStates = () => {
+      let next: CircleState[];
+      if (carriers.length === CARRIERS.length) next = allStates;
+      else if (!data || carriers.length === 0 || preparing()) next = [];
+      else {
+        const current = data;
+        next = allStates.filter((_, index) => carriers.includes(current[index]!.carrier));
+      }
+      if (next !== states) {
+        states = next;
+        circles.states = states;
+        showTap(null);
+      }
+      render();
+    };
+
+    // 723,800 states take seconds to make on a phone (each carries its own accessors), so
+    // they are made in slices that leave the page free to draw between them.
+    const prepare = (current: Antenna[]) => {
+      const onCellClick = (event: CircleEvent) => {
+        const id = event.state.extra;
+        if (typeof id === 'string' && id.startsWith('asr-')) showTap(current[Number(id.slice(4))] ?? null);
+      };
+      const made: CircleState[] = new Array(current.length);
+      let next = 0;
+      const slice = () => {
+        if (cancelled) return;
+        const until = performance.now() + 12;
+        while (next < current.length && performance.now() < until) {
+          for (const end = Math.min(next + 2_000, current.length); next < end; next++) {
+            const a = current[next]!;
+            const id = `asr-${a.registration}`;
+            made[next] = createCircleState({
+              id, center: createGeoPoint(a), radiusMeters: 500, geodesic: true, zIndex: a.registration,
+              fillColor: FILL_COLORS[a.carrier]!, strokeColor: STROKE_COLORS[a.carrier]!, strokeWidth: 0.5,
+              extra: id, onClick: onCellClick,
+            });
+          }
+        }
+        if (next < current.length) sliceTimer = setTimeout(slice, 0);
+        else {
+          allStates = made;
+          updateOverlay();
+          applyStates();
+        }
+      };
+      slice();
+    };
+
+    fetch('/antennas/us-antennas.bin', { signal }).then((r) => {
+      if (!r.ok) throw new Error(`Data download: ${r.status}`);
+      return r.arrayBuffer();
+    }).then((b) => {
+      if (cancelled) return;
+      data = decodeAntennas(b);
+      updateOverlay();
+      applyStates();
+      prepare(data);
+    }).catch((e) => {
+      if (signal.aborted) return;
+      error = String(e);
+      render();
+    });
+
+    map.onMapClick = () => showTap(null);
+    alaskaButton.addEventListener('click', () => {
+      alaska = !alaska;
+      // The Vue page remounts its MapViewContainer with the other initial camera.
+      const camera = alaska ? { lat: 64, lng: -150, zoom: 5 } : { lat: 39, lng: -98, zoom: 4 };
+      state.moveCameraTo(createMapCameraPosition({ position: createGeoPoint({ latitude: camera.lat, longitude: camera.lng }), zoom: camera.zoom }), 0);
+      render();
+    }, { signal });
+    for (const button of carrierButtons) {
+      button.addEventListener('click', () => {
+        const index = Number(button.dataset['carrier']);
+        carriers = carriers.includes(index) ? carriers.filter((c) => c !== index) : [...carriers, index];
+        applyStates();
+      }, { signal });
+    }
+
+    render();
+    return () => {
+      cancelled = true;
+      clearTimeout(sliceTimer);
+      clearTimeout(showTimer);
+    };
+  });
+</script>

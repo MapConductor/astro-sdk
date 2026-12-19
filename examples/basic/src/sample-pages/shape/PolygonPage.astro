@@ -1,0 +1,70 @@
+---
+// The React / Vue examples' PolygonPage: a polygon in Hakodate with a draggable
+// marker on every vertex, fill-opacity / stroke-width sliders and a toast on click.
+import { Polygon, Markers } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import SliderControl from '../../components/SliderControl.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import { POLYGON_VERTICES } from '../../data/storeData';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+---
+<SampleLayout page="polygon" provider={provider} language={language} initialCamera={{ lat: 41.7969, lng: 140.7569, zoom: 16 }}>
+  <Polygon map={MAP_ID} id="demo-polygon" points={POLYGON_VERTICES} holes={[]} strokeColor="#e74c3c" strokeWidth={3}
+    fillColor="rgba(0, 100, 230, 0.3)" geodesic={false} />
+  <Markers map={MAP_ID} id="polygon-vertices" states={[]} />
+  <LoadingOverlay id="polygon-loading" />
+  <ControlPanel title={t({ en: 'Polygon Example', ja: 'ポリゴンのサンプル', 'es-419': 'Ejemplo de polígono', de: 'Polygon-Beispiel', th: 'ตัวอย่างโพลีกอน', hi: 'पॉलीगॉन का उदाहरण' })}>
+    <SliderControl id="polygon-fill-opacity" label={t({ en: 'Fill Opacity', ja: '塗りの透明度', 'es-419': 'Opacidad del relleno', de: 'Fülldeckkraft', th: 'ความทึบของสีเติม', hi: 'भराव की अपारदर्शिता' })}
+      value={0.3} min={0} max={1} />
+    <SliderControl id="polygon-stroke-width" label={t({ en: 'Stroke Width', ja: '線の太さ', 'es-419': 'Grosor del trazo', de: 'Linienbreite', th: 'ความหนาเส้น', hi: 'रेखा की मोटाई' })}
+      value={3} min={1} max={10} step={0.5} suffix="px" />
+    <p class="control-panel-note">
+      {t({
+        en: 'Drag vertex markers to reshape the polygon.',
+        ja: '頂点マーカーをドラッグしてポリゴンの形を変更できます。',
+        'es-419': 'Arrastra los marcadores de vértice para cambiar la forma del polígono.',
+        de: 'Ziehen Sie die Eckpunkt-Marker, um das Polygon umzuformen.',
+        th: 'ลากมาร์กเกอร์ที่จุดยอดเพื่อเปลี่ยนรูปทรงของโพลีกอน',
+        hi: 'शीर्ष के मार्कर खींचकर पॉलीगॉन का आकार बदलें।',
+      })}
+    </p>
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import { createGeoPoint, createMarkerState, type MarkerState } from '@mapconductor/js-sdk-core';
+  import { getMarkers, getPolygonState } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { loadingOverlay, onSlider } from '../../lib/controls';
+  import { POLYGON_VERTICES } from '../../data/storeData';
+
+  onSamplePage('polygon', ({ toast, signal }) => {
+    const polygon = getPolygonState('demo-polygon');
+    const markers = getMarkers('polygon-vertices');
+    Object.assign(markers, loadingOverlay('polygon-loading').bind('markers'));
+    polygon.onClick = () => toast('Polygon clicked');
+
+    const moveVertex = (index: number, state: MarkerState) => {
+      const next = [...polygon.points];
+      next[index] = state.position;
+      polygon.points = next;
+    };
+    markers.states = POLYGON_VERTICES.map((point, index) => createMarkerState({
+      id: `vertex-${index}`,
+      position: createGeoPoint(point),
+      draggable: true,
+      clickable: false,
+      onDrag: (state: MarkerState) => moveVertex(index, state),
+      onDragEnd: (state: MarkerState) => moveVertex(index, state),
+    }));
+
+    onSlider('polygon-fill-opacity', (value) => { polygon.fillColor = `rgba(0, 100, 230, ${value})`; }, signal, 150);
+    onSlider('polygon-stroke-width', (value) => { polygon.strokeWidth = value; }, signal);
+  });
+</script>

@@ -1,0 +1,33 @@
+---
+// MarkerClusterGroup: react-marker-clustering / vue-marker-clustering's
+// MarkerClusterGroup. <Marker> / <Markers> inside it (or with `map="<this id>"`)
+// are clustered. Markers made in a script, and the callbacks
+// (clusterIconProvider, onClusterClick, ...), are set on
+// getMarkerClusterGroup(id): `.astro` cannot pass functions.
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+
+interface Props {
+  id?: string;
+  /** Id of the map, when this is written outside it. */
+  map?: string;
+  trackMarkerUpdates?: boolean;
+  clusterRadiusPx?: number;
+  minClusterSize?: number;
+  expandMargin?: number;
+  spiderfyMinZoom?: number;
+  spiderfyMarkerSizePx?: number;
+  spiderfyMarkerMarginPx?: number;
+  spiderfyLegColor?: string;
+  spiderfyLegWidth?: number;
+  enableZoomAnimation?: boolean;
+  enablePanAnimation?: boolean;
+  zoomAnimationDurationMillis?: number;
+  debugHullPolygons?: boolean;
+  cameraIdleDebounceMillis?: number;
+  tileSize?: number;
+}
+const { id, map, ...params } = Astro.props;
+---
+{/* data-mc-map: the group is the map scope of the markers inside it (Vue's provideMapViewScope). */}
+<mc-marker-cluster-group data-mc-map id={id} map={map} params={encodeParams(params)} style="display:contents"><slot /></mc-marker-cluster-group>
+<script>import '@mapconductor/astro-marker-clustering/client';</script>

@@ -1,0 +1,8 @@
+---
+// HeatmapPoints: many points at once; a page script assigns
+// getHeatmapPoints(id).states = [new HeatmapPointState(...), ...].
+interface Props { id?: string; overlay?: string }
+const { id, overlay } = Astro.props;
+---
+<mc-heatmap-points id={id} overlay={overlay} hidden></mc-heatmap-points>
+<script>import '@mapconductor/astro-heatmap/client';</script>

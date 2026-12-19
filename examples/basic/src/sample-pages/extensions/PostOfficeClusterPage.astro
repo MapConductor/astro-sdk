@@ -1,0 +1,171 @@
+---
+// The React / Vue examples' PostOfficeClusterPage: the 24,526 post offices in a
+// MarkerClusterGroup, on a map of the page's own (PostOfficeMapProvider: a
+// MapLibre 2D map with OSM Bright JA). A cluster click zooms in on its members,
+// a marker click opens the post office bubble (PostOfficeInfoBubble); clicking
+// the bubble zooms in, a map click closes it.
+import { InfoBubble } from '@mapconductor/astro-sdk';
+import { MapLibreMapView2D, MapLibreDesign } from '@mapconductor/astro-for-maplibre';
+import { MarkerClusterGroup } from '@mapconductor/astro-marker-clustering';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import { i18n } from '../../samples/i18n';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+
+const CLUSTER_MAP_ID = 'post-office-cluster-map';
+const INITIAL_CAMERA = { position: { latitude: 35.68049, longitude: 139.76669 }, zoom: 10, bearing: 0, tilt: 0 };
+---
+<SampleLayout page="post-office-cluster" provider={provider} language={language}
+  initialCamera={{ lat: INITIAL_CAMERA.position.latitude, lng: INITIAL_CAMERA.position.longitude, zoom: INITIAL_CAMERA.zoom }}>
+  <div class="post-office-cluster-map-layer" data-post-office-cluster-map-layer>
+    <MapLibreMapView2D id={CLUSTER_MAP_ID} cameraPosition={INITIAL_CAMERA} mapDesignType={MapLibreDesign.OsmBrightJa} />
+  </div>
+  <div class="post-office-cluster-error" data-post-office-cluster-error hidden>
+    <p>データの読み込みに失敗しました: <span data-post-office-cluster-error-text></span></p>
+  </div>
+  <MarkerClusterGroup map={CLUSTER_MAP_ID} id="post-office-cluster-group"
+    minClusterSize={3} clusterRadiusPx={80} enableZoomAnimation enablePanAnimation />
+  <InfoBubble map={CLUSTER_MAP_ID} id="post-office-cluster-bubble" bubbleColor="#ffffff" borderColor="#ef4444">
+    <div class="bubble-content" style="cursor:pointer" data-post-office-cluster-zoom>
+      <strong data-post-office-cluster-name></strong>
+      <span data-post-office-cluster-address></span>
+    </div>
+  </InfoBubble>
+  <ControlPanel title={t({
+    en: 'Post Office Clusters (24,526 markers)',
+    ja: '郵便局クラスタリング（24,526件）',
+    'es-419': 'Grupos de oficinas postales (24,526 marcadores)',
+    de: 'Postfilialen-Cluster (24.526 Marker)',
+    th: 'กลุ่มที่ทำการไปรษณีย์ (24,526 มาร์กเกอร์)',
+    hi: 'डाकघरों के क्लस्टर (24,526 मार्कर)',
+  })}>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px">
+      <input type="checkbox" id="post-office-cluster-debug-hulls" />
+      {t({
+        en: 'Show debug hull polygons',
+        ja: 'デバッグ用の外周ポリゴンを表示',
+        'es-419': 'Mostrar polígonos de envolvente para depuración',
+        de: 'Debug-Hüllpolygone anzeigen',
+        th: 'แสดงโพลีกอนขอบเขตสำหรับดีบัก',
+        hi: 'डीबग के लिए बाहरी पॉलीगॉन दिखाएँ',
+      })}
+    </label>
+    <p class="control-panel-note">
+      <span data-post-office-cluster-loading-note>{t({
+        en: 'Loading data…',
+        ja: 'データを読み込んでいます…',
+        'es-419': 'Cargando datos…',
+        de: 'Daten werden geladen…',
+        th: 'กำลังโหลดข้อมูล…',
+        hi: 'डेटा लोड हो रहा है…',
+      })}</span>
+      <span data-post-office-cluster-ready-note hidden>{t({
+        en: 'Click a cluster to zoom in. Click an individual marker for details.',
+        ja: 'クラスターをクリックするとズームインし、個別マーカーで郵便局情報を表示します。',
+        'es-419': 'Haz clic en un grupo para acercarte. Haz clic en un marcador individual para ver los detalles.',
+        de: 'Klicken Sie auf einen Cluster, um hineinzuzoomen. Für Details klicken Sie einen einzelnen Marker an.',
+        th: 'คลิกกลุ่มเพื่อซูมเข้า และคลิกมาร์กเกอร์เดี่ยวเพื่อดูรายละเอียด',
+        hi: 'क्लस्टर पर क्लिक करने से ज़ूम होता है; अलग मार्कर पर क्लिक करने से ब्योरा दिखता है।',
+      })}</span>
+    </p>
+  </ControlPanel>
+</SampleLayout>
+
+<style>
+  /* Over the shared map, under the page's panels (the shared map layer is z-index 0). */
+  .post-office-cluster-map-layer { position: absolute; inset: 0; z-index: 0; }
+  .post-office-cluster-error { position: absolute; inset: 0; z-index: 3100; padding: 2rem; text-align: center; background: #fff; }
+</style>
+
+<script>
+  import {
+    ImageIcon,
+    createGeoPoint,
+    createMapCameraPosition,
+    createMarkerState,
+    type MarkerState,
+  } from '@mapconductor/js-sdk-core';
+  import { getInfoBubble, getMapView } from '@mapconductor/astro-sdk/client';
+  import { getMarkerClusterGroup, type MarkerCluster } from '@mapconductor/astro-marker-clustering/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { onToggle } from '../../lib/controls';
+  import { browserPostOfficeDataSource } from '../marker/postOfficeData';
+  import { createClusterIconProvider } from './postOfficeClusterIcons';
+
+  interface PostOfficeExtra { name: string; address: string }
+
+  onSamplePage('post-office-cluster', ({ signal }) => {
+    const map = getMapView('post-office-cluster-map');
+    const group = getMarkerClusterGroup('post-office-cluster-group');
+    const bubble = getInfoBubble('post-office-cluster-bubble');
+    const q = <T extends HTMLElement>(root: ParentNode, sel: string) => root.querySelector<T>(sel)!;
+    let selected: MarkerState | null = null;
+    let markerMap = new Map<string, MarkerState>();
+
+    // PostOfficeInfoBubble
+    const select = (state: MarkerState | null) => {
+      selected = state;
+      if (state) {
+        const extra = state.extra as unknown as PostOfficeExtra;
+        q(bubble, '[data-post-office-cluster-name]').textContent = extra.name;
+        q(bubble, '[data-post-office-cluster-address]').textContent = extra.address;
+      }
+      bubble.marker = state;
+    };
+    q(bubble, '[data-post-office-cluster-zoom]').addEventListener('click', () => {
+      if (!selected) return;
+      map.state.moveCameraTo(createMapCameraPosition({ position: selected.position, zoom: 18, tilt: 30 }), 2000);
+    }, { signal });
+    map.onMapClick = () => select(null);
+
+    // useClusterClick: zoom in on the members' centre.
+    group.onClusterClick = (cluster: MarkerCluster) => {
+      const markers = cluster.markerIds.flatMap((id) => {
+        const marker = markerMap.get(id);
+        return marker ? [marker] : [];
+      });
+      if (markers.length === 0) return;
+      const latitude = markers.reduce((sum, marker) => sum + marker.position.latitude, 0) / markers.length;
+      const longitude = markers.reduce((sum, marker) => sum + marker.position.longitude, 0) / markers.length;
+      map.state.moveCameraTo(createMapCameraPosition({
+        position: createGeoPoint({ latitude, longitude }),
+        zoom: Math.min((map.state.cameraPosition?.zoom ?? 10) + 2, 18),
+      }), 600);
+    };
+
+    const debugHulls = document.getElementById('post-office-cluster-debug-hulls') as HTMLInputElement;
+    debugHulls.checked = false;
+    onToggle('post-office-cluster-debug-hulls', (checked) => { group.debugHullPolygons = checked; }, signal);
+
+    // usePostOfficeMarkers(dataSource, includeClusterImage = true, select, iconScale = 0.5)
+    browserPostOfficeDataSource.load(true).then((assets) => {
+      if (signal.aborted) return;
+      const icon = new ImageIcon(assets.markerImageUrl, { scale: 0.5 });
+      const markers = assets.records.map(([latitude, longitude, name, address], index) =>
+        createMarkerState({
+          id: `po-${index}`,
+          position: createGeoPoint({ latitude, longitude }),
+          extra: { name, address } satisfies PostOfficeExtra,
+          icon,
+          onClick: (state) => select(state),
+        }));
+      markerMap = new Map(markers.map((marker) => [marker.id, marker]));
+      if (assets.clusterImage) group.clusterIconProvider = createClusterIconProvider(assets.clusterImage);
+      group.markers = markers;
+      q(document, '[data-post-office-cluster-loading-note]').hidden = true;
+      q(document, '[data-post-office-cluster-ready-note]').hidden = false;
+    }).catch((reason: unknown) => {
+      if (signal.aborted) return;
+      q(document, '[data-post-office-cluster-error-text]').textContent = String(reason);
+      q(document, '[data-post-office-cluster-error]').hidden = false;
+      q(document, '[data-post-office-cluster-map-layer]').hidden = true;
+    });
+    return () => {
+      select(null);
+      map.onMapClick = null;
+    };
+  });
+</script>

@@ -1,0 +1,107 @@
+---
+// The React / Vue examples' PMTilesPage: PMTiles archives read straight from a
+// server. "Vector" draws a Protomaps basemap of Florence through VectorTileLayer
+// (its style names the archive with a `pmtiles://` URL); "Raster" shows USGS
+// imagery of Mount Whitney through PMTilesRasterLayer. Only one is on the map
+// at a time (the Vue page's v-if / v-else): both are written in <template>s and
+// the script puts the chosen one into the page.
+import { VectorTileLayer } from '@mapconductor/astro-vectortile';
+import { PMTilesRasterLayer } from '@mapconductor/astro-pmtiles';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import { RASTER_URL, VECTOR_STYLE } from './pmtilesSamples';
+import { PMTILES_MODES, PMTILES_MODE_ORDER } from './pmtilesModes';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+const { camera } = PMTILES_MODES.vector;
+---
+<SampleLayout page="pmtiles" provider={provider} language={language} initialCamera={camera}>
+  <template data-pmtiles-layer="vector">
+    <VectorTileLayer map={MAP_ID} id="pmtiles-vector-layer" style={VECTOR_STYLE} asBasemap />
+  </template>
+  <template data-pmtiles-layer="raster">
+    <PMTilesRasterLayer map={MAP_ID} id="pmtiles-raster-layer" url={RASTER_URL} attribution="USGS" />
+  </template>
+  <div data-pmtiles-slot hidden></div>
+  <ControlPanel title="PMTiles">
+    {PMTILES_MODE_ORDER.map((key) => (
+      <label class="checkbox-control">
+        <input type="radio" name="pmtiles-mode" value={key} data-testid={`pmtiles-${key}`} checked={key === 'vector'} />
+        <span>{t(PMTILES_MODES[key].label)}</span>
+      </label>
+    ))}
+    {PMTILES_MODE_ORDER.map((key) => (
+      <p class="control-panel-note" data-pmtiles-caption={key} hidden={key !== 'vector'}>{t(PMTILES_MODES[key].caption)}</p>
+    ))}
+    <p class="control-panel-note" style="color: #b91c1c" data-pmtiles-message hidden></p>
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import { createGeoPoint, createMapCameraPosition } from '@mapconductor/js-sdk-core';
+  // Defines the elements: the components' own scripts sit inside the <template>s.
+  import '@mapconductor/astro-vectortile/client';
+  import '@mapconductor/astro-pmtiles/client';
+  import type { VectorTileLayerElement } from '@mapconductor/astro-vectortile/client';
+  import type { PMTilesRasterLayerElement } from '@mapconductor/astro-pmtiles/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { showBasemap } from './vectorTileBasemap';
+  import { PMTILES_MODES, type PMTilesMode } from './pmtilesModes';
+
+  onSamplePage('pmtiles', ({ state, signal }) => {
+    const slot = document.querySelector<HTMLElement>('[data-pmtiles-slot]')!;
+    const messageEl = document.querySelector<HTMLElement>('[data-pmtiles-message]')!;
+    const setMessage = (text: string | null) => {
+      messageEl.textContent = text ?? '';
+      messageEl.hidden = text === null;
+    };
+
+    const show = (mode: PMTilesMode) => {
+      setMessage(null);
+      // v-if / v-else: the other layer leaves the page (and the map).
+      slot.replaceChildren();
+      const template = document.querySelector<HTMLTemplateElement>(`template[data-pmtiles-layer="${mode}"]`)!;
+      const layer = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      if (mode === 'vector') {
+        (layer as VectorTileLayerElement).onDiagnostics = (messages) => {
+          const failure = messages.find((text) => text.includes('PMTiles'));
+          if (failure && !signal.aborted) setMessage(failure);
+        };
+      } else {
+        (layer as PMTilesRasterLayerElement).onError = (error) => {
+          if (!signal.aborted) setMessage(`the archive could not be opened: ${String(error)}`);
+        };
+      }
+      slot.append(layer);
+      for (const caption of document.querySelectorAll<HTMLElement>('[data-pmtiles-caption]')) {
+        caption.hidden = caption.dataset['pmtilesCaption'] !== mode;
+      }
+
+      // The archives cover a city and a mountain; going to each is part of
+      // switching to it.
+      const { lat, lng, zoom } = PMTILES_MODES[mode].camera;
+      state.moveCameraTo(createMapCameraPosition({ position: createGeoPoint({ latitude: lat, longitude: lng }), zoom }), 0);
+      // The Florence archive is a whole basemap, so the map's own is put away
+      // for it -- on the maps that draw a style themselves the archive becomes
+      // their basemap; elsewhere it is drawn on top of a blank map. The imagery
+      // covers one mountain, and sits on the map's basemap.
+      showBasemap(state, mode === 'raster');
+    };
+
+    const checked = document.querySelector<HTMLInputElement>('input[name="pmtiles-mode"]:checked');
+    show((checked?.value ?? 'vector') as PMTilesMode);
+    for (const input of document.querySelectorAll<HTMLInputElement>('input[name="pmtiles-mode"]')) {
+      input.addEventListener('change', () => { if (input.checked) show(input.value as PMTilesMode); }, { signal });
+    }
+
+    // The page's own choice must not follow the shared map onto other pages.
+    return () => {
+      slot.replaceChildren();
+      showBasemap(state, true);
+    };
+  });
+</script>

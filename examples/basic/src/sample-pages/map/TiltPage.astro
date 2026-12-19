@@ -1,0 +1,106 @@
+---
+// The React / Vue examples' TiltPage: 41 markers around the Eiffel Tower, each
+// over a small ground circle, and a slider that tilts the camera.
+// The markers are made in the script (their onClick bounces them, and the
+// loading overlay must be bound before they are added); the circles are here.
+import { Circles, Markers, createCircleState, createGeoPoint } from '@mapconductor/astro-sdk';
+import { Spherical } from '@mapconductor/js-sdk-core';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import SliderControl from '../../components/SliderControl.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import {
+  CENTER,
+  ANCHOR_FILL_COLOR,
+  ANCHOR_RADIUS_METERS,
+  ANCHOR_STROKE_COLOR,
+  INIT_CAMERA,
+  TILT_LIMIT,
+  TILT_MARKERS,
+  tiltDiagram,
+} from './tiltData';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+const center = createGeoPoint(CENTER);
+const anchorCircles = TILT_MARKERS.map((marker) => createCircleState({
+  id: `anchor-${marker.id}`,
+  center: marker.distance === 0 ? center : Spherical.computeOffset({ origin: center, distance: marker.distance, heading: marker.heading }),
+  radiusMeters: ANCHOR_RADIUS_METERS,
+  geodesic: true,
+  fillColor: ANCHOR_FILL_COLOR,
+  strokeColor: ANCHOR_STROKE_COLOR,
+  strokeWidth: 1,
+  clickable: false,
+}));
+const diagram = tiltDiagram(0);
+const tiltLabel = t({ en: 'Tilt', ja: '傾き', 'es-419': 'Inclinación', de: 'Neigung', th: 'การเอียง', hi: 'झुकाव' });
+---
+<SampleLayout page="tilt" provider={provider} language={language} initialCamera={INIT_CAMERA}>
+  <Circles map={MAP_ID} id="tilt-anchors" states={anchorCircles} />
+  <Markers map={MAP_ID} id="tilt-markers" states={[]} />
+  <LoadingOverlay id="tilt-loading" />
+  <ControlPanel title={tiltLabel}>
+    <svg class="tilt-camera-diagram" id="tilt-camera-diagram" width="100%" viewBox={diagram.viewBox} style="margin-bottom: 4px;"
+      set:html={diagram.content} />
+    <SliderControl id="tilt-slider" label={tiltLabel} value={0} min={-TILT_LIMIT} max={TILT_LIMIT} step={1} decimals={0} suffix="°" />
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import {
+    ColorDefaultIcon,
+    MarkerAnimation,
+    Spherical,
+    createGeoPoint,
+    createMapCameraPosition,
+    createMarkerState,
+    type MarkerState,
+  } from '@mapconductor/js-sdk-core';
+  import { getMarkers } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { loadingOverlay, onSlider } from '../../lib/controls';
+  import { CENTER, INIT_CAMERA, TILT_MARKERS, tiltDiagram } from './tiltData';
+
+  const BOUNCE_RESET_MS = 2100;
+
+  onSamplePage('tilt', ({ state, signal }) => {
+    const timers = new Set<ReturnType<typeof setTimeout>>();
+    // Bounce on click; reset to null after the bounce so a later click bounces again.
+    const bounceOnClick = (marker: MarkerState) => {
+      marker.animation = MarkerAnimation.Bounce;
+      const timer = setTimeout(() => { timers.delete(timer); marker.animation = null; }, BOUNCE_RESET_MS);
+      timers.add(timer);
+    };
+    const markers = getMarkers('tilt-markers');
+    Object.assign(markers, loadingOverlay('tilt-loading').bind('markers'));
+    const center = createGeoPoint(CENTER);
+    markers.states = TILT_MARKERS.map((spec) => createMarkerState({
+      id: spec.id,
+      position: spec.distance === 0 ? center : Spherical.computeOffset({ origin: center, distance: spec.distance, heading: spec.heading }),
+      icon: new ColorDefaultIcon({ fillColor: spec.color }),
+      onClick: bounceOnClick,
+    }));
+
+    // React's TiltContent keeps the camera it started with and changes only its tilt.
+    let cameraPosition = createMapCameraPosition({
+      position: createGeoPoint({ latitude: INIT_CAMERA.lat, longitude: INIT_CAMERA.lng }),
+      zoom: INIT_CAMERA.zoom,
+      bearing: INIT_CAMERA.bearing,
+      tilt: 0,
+    });
+    const svg = document.getElementById('tilt-camera-diagram')!;
+    onSlider('tilt-slider', (value) => {
+      svg.innerHTML = tiltDiagram(value).content;
+      cameraPosition = cameraPosition.copy({ tilt: value });
+      state.moveCameraTo(cameraPosition, 400);
+    }, signal);
+
+    return () => {
+      for (const timer of timers) clearTimeout(timer);
+    };
+  });
+</script>

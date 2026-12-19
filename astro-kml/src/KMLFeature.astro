@@ -1,0 +1,22 @@
+---
+// KMLFeature: one feature of the enclosing <KMLLayer> (or `layer="id"`).
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+import type { KMLGeometry } from '@mapconductor/js-kml';
+
+interface Props {
+  id?: string;
+  /** Id of the layer, when this is written outside it. */
+  layer?: string;
+  geometry: KMLGeometry;
+  featureId?: string | null;
+  properties?: Record<string, unknown>;
+  strokeColor?: number | null;
+  fillColor?: number | null;
+  strokeWidth?: number | null;
+  pointRadius?: number | null;
+  visible?: boolean;
+}
+const { id, layer, ...params } = Astro.props;
+---
+<mc-kml-feature id={id} layer={layer} params={encodeParams(params)} hidden></mc-kml-feature>
+<script>import '@mapconductor/astro-kml/client';</script>

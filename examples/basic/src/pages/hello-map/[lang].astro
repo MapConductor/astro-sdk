@@ -1,0 +1,8 @@
+---
+// /hello-map/{lang}: the provider-less tutorial URL of the React / Vue examples.
+import HelloMapTutorialPage from '../../sample-pages/hellomap/HelloMapTutorialPage.astro';
+import { SUPPORTED_LANGUAGES } from '../../samples/language';
+export function getStaticPaths() { return SUPPORTED_LANGUAGES.map((lang) => ({ params: { lang } })); }
+const { lang } = Astro.params as { lang: (typeof SUPPORTED_LANGUAGES)[number] };
+---
+<HelloMapTutorialPage language={lang} />

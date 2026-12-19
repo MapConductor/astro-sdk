@@ -1,0 +1,42 @@
+---
+// The React / Vue examples' MapDesignPage: a selector that changes the shared
+// map's design (state.mapDesignType). The runtime puts the default design
+// back when the page is left (resetMapState in the Vue example).
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import { MapLibreDesign } from '@mapconductor/astro-for-maplibre';
+import { MAPLIBRE_DESIGNS } from './mapDesignOptions';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const options = MAPLIBRE_DESIGNS.map((label) => ({ label, id: String(MapLibreDesign[label].id) }));
+---
+<SampleLayout page="map-design" provider={provider} language={language}
+  initialCamera={{ lat: 21.382314, lng: -157.933097, zoom: 12 }}>
+  <div class="map-design-selector" id="map-design-selector" hidden>
+    <label>
+      <span>Map design</span>
+      <select id="map-design-select">
+        {options.map((option) => <option value={option.id}>{option.label}</option>)}
+      </select>
+    </label>
+  </div>
+</SampleLayout>
+
+<script>
+  import { onSamplePage } from '../../lib/samplePage';
+  import { MapLibreDesign } from '@mapconductor/astro-for-maplibre/client';
+  import { MAPLIBRE_DESIGNS } from './mapDesignOptions';
+
+  onSamplePage('map-design', ({ state, signal }) => {
+    const panel = document.getElementById('map-design-selector')!;
+    const select = document.getElementById('map-design-select') as HTMLSelectElement;
+    select.value = String(state.mapDesignType.id);
+    panel.hidden = false;
+    select.addEventListener('change', () => {
+      const name = MAPLIBRE_DESIGNS.find((item) => MapLibreDesign[item].id === select.value);
+      if (!name) return;
+      state.mapDesignType = MapLibreDesign[name];
+      select.value = String(state.mapDesignType.id);
+    }, { signal });
+  });
+</script>

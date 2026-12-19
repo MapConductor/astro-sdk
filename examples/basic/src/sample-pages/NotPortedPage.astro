@@ -1,0 +1,9 @@
+---
+import SampleLayout from '../layouts/SampleLayout.astro';
+import type { SamplePageProps } from './ported';
+interface Props extends SamplePageProps { page: string }
+const { page, provider, language } = Astro.props;
+---
+<SampleLayout page={page} provider={provider} language={language}>
+  <div class="not-ported-page">This sample has not been ported to the Astro SDK yet.</div>
+</SampleLayout>

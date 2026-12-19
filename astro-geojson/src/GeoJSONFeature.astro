@@ -1,0 +1,22 @@
+---
+// GeoJSONFeature: one feature of the enclosing <GeoJSONLayer> (or `layer="id"`).
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+import type { GeoJSONGeometry } from '@mapconductor/js-geojson';
+
+interface Props {
+  id?: string;
+  /** Id of the layer, when this is written outside it. */
+  layer?: string;
+  geometry: GeoJSONGeometry;
+  featureId?: string | null;
+  properties?: Record<string, unknown>;
+  strokeColor?: number | null;
+  fillColor?: number | null;
+  strokeWidth?: number | null;
+  pointRadius?: number | null;
+  visible?: boolean;
+}
+const { id, layer, ...params } = Astro.props;
+---
+<mc-geojson-feature id={id} layer={layer} params={encodeParams(params)} hidden></mc-geojson-feature>
+<script>import '@mapconductor/astro-geojson/client';</script>

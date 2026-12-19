@@ -1,0 +1,163 @@
+---
+// The React / Vue examples' StreetTreePage: Tokyo's 144,183 street trees, one
+// colour per species, on a stripped-down basemap. From zoom 16 the visible trees
+// are named by species (relabelled when the camera stops). A click opens the
+// tree's record (StreetTreeInfoBubble); a map click closes it.
+//
+// `?camera=lat,lng,zoom` opens it somewhere else (android-sdk's `camera` extra).
+//
+// markerTilingOptions: as in React / Vue, the shared map keeps its own marker
+// tiling (it is fixed when a map is created), so the page's options are not used.
+import { Markers, InfoBubble } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+---
+<SampleLayout page="street-tree" provider={provider} language={language}
+  initialCamera={{ lat: 35.6812, lng: 139.7671, zoom: 11 }}>
+  <div class="street-tree-error" data-street-tree-error hidden>
+    <p>データの読み込みに失敗しました: <span data-street-tree-error-text></span></p>
+  </div>
+  <Markers map={MAP_ID} id="street-tree-markers" states={[]} />
+  <LoadingOverlay id="street-tree-loading" />
+  <InfoBubble map={MAP_ID} id="street-tree-bubble" bubbleColor="#ffffff" borderColor="#111111">
+    <div class="bubble-content">
+      <strong data-tree-species></strong>
+      <table style="border-spacing:0.5rem 0.15rem;font-size:0.85rem">
+        <tbody>
+          <tr><td>樹高</td><td data-tree-height></td></tr>
+          <tr><td>幹周</td><td data-tree-girth></td></tr>
+          <tr><td>行政区</td><td data-tree-ward></td></tr>
+          <tr><td>路線</td><td data-tree-road></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </InfoBubble>
+  <ControlPanel title={t({
+    en: 'Street Trees (144,183 markers)',
+    ja: '街路樹（144,183件）',
+    'es-419': 'Árboles urbanos (144,183 marcadores)',
+    de: 'Straßenbäume (144.183 Marker)',
+    th: 'ต้นไม้ริมถนน (144,183 มาร์กเกอร์)',
+    hi: 'सड़क के पेड़ (144,183 मार्कर)',
+  })}>
+    <p class="control-panel-note" data-street-tree-note
+      data-template={t({
+        en: '{trees} trees, {species} species, one colour each. Tap a tree for its record.',
+        ja: '{trees} 本・{species} 種、樹種ごとに色分け。タップで詳細が出ます。',
+        'es-419': '{trees} árboles, {species} especies, un color cada una. Toca un árbol para ver su registro.',
+        de: '{trees} Bäume, {species} Arten, je eine Farbe. Für Details antippen.',
+        th: '{trees} ต้น {species} ชนิด สีละชนิด แตะเพื่อดูรายละเอียด',
+        hi: '{trees} पेड़, {species} प्रजातियाँ, हर एक का एक रंग। विवरण के लिए टैप करें।',
+      })}>{t({
+        en: 'Loading…',
+        ja: '読み込み中…',
+        'es-419': 'Cargando…',
+        de: 'Wird geladen…',
+        th: 'กำลังโหลด…',
+        hi: 'लोड हो रहा है…',
+      })}</p>
+  </ControlPanel>
+</SampleLayout>
+
+<style>
+  .street-tree-error { position: absolute; inset: 0; z-index: 3100; padding: 2rem; text-align: center; background: #fff; }
+</style>
+
+<script>
+  import { createGeoPoint, createMapCameraPosition, type MarkerState } from '@mapconductor/js-sdk-core';
+  import { getInfoBubble, getMarkers } from '@mapconductor/astro-sdk/client';
+  import { MapLibreDesign } from '@mapconductor/astro-for-maplibre/client';
+  import { onSamplePage, type AnyMapViewState } from '../../lib/samplePage';
+  import { loadingOverlay } from '../../lib/controls';
+  import { decodeStreetTrees, type StreetTree } from './streetTreeData';
+  import { createStreetTreeMarkers, type StreetTreeMarkers } from './streetTreeMarkers';
+
+  /** `?camera=lat,lng,zoom`: where to open instead of the page's camera. */
+  function cameraFromQuery(): { lat: number; lng: number; zoom: number } | null {
+    const value = new URLSearchParams(window.location.search).get('camera');
+    const [lat, lng, zoom] = (value ?? '').split(',').map(Number);
+    if ([lat, lng, zoom].some((n) => !Number.isFinite(n))) return null;
+    return { lat: lat!, lng: lng!, zoom: zoom! };
+  }
+
+  /**
+   * Swaps in a basemap stripped down to what a tree map needs: land, water,
+   * the major roads and the place names, with the finer streets appearing from
+   * zoom 13. MapLibre only: the design type is provider-specific. The shared
+   * map's design is restored when the next page is shown (samplePage.ts).
+   */
+  function applyTreeStyle(state: AnyMapViewState) {
+    const design = state.mapDesignType as { styleJsonURL?: string } | undefined;
+    if (design && !('styleJsonURL' in design)) return;
+    state.mapDesignType = new MapLibreDesign('street-tree', `${import.meta.env.BASE_URL}streettree/street-tree-style.json`);
+  }
+
+  onSamplePage('street-tree', ({ map, state, signal }) => {
+    const markers = getMarkers('street-tree-markers');
+    Object.assign(markers, loadingOverlay('street-tree-loading').bind('markers'));
+    const bubble = getInfoBubble('street-tree-bubble');
+    const note = document.querySelector<HTMLElement>('[data-street-tree-note]')!;
+    const field = (name: string) => bubble.querySelector<HTMLElement>(`[data-tree-${name}]`)!;
+
+    const select = (marker: MarkerState | null) => {
+      const tree = marker?.extra as StreetTree | undefined;
+      if (tree) {
+        field('species').textContent = tree.species;
+        field('height').textContent = `${tree.heightM.toFixed(1)} m`;
+        field('girth').textContent = `${tree.girthCm} cm`;
+        field('ward').textContent = tree.ward;
+        field('road').textContent = tree.roadName;
+      }
+      bubble.marker = tree ? marker : null;
+    };
+
+    // After the map has loaded: on a first load, a camera move or a design asked of
+    // the state before the map exists is lost (the map starts from the layout's).
+    const start = cameraFromQuery();
+    void map.loaded.then(() => {
+      if (signal.aborted) return;
+      if (start) {
+        state.moveCameraTo(createMapCameraPosition({
+          position: createGeoPoint({ latitude: start.lat, longitude: start.lng }),
+          zoom: start.zoom,
+        }), 0);
+      }
+      applyTreeStyle(state);
+    });
+
+    let treeMarkers: StreetTreeMarkers | null = null;
+    // カメラは木を読み終える前に止まる。そのときの位置を覚えておき、読み終えたら付ける。
+    let lastCamera: ReturnType<typeof createMapCameraPosition> | null = null;
+    map.onMapClick = () => select(null);
+    map.onCameraMoveEnd = (camera) => {
+      lastCamera = camera;
+      treeMarkers?.relabel(camera);
+    };
+
+    fetch(`${import.meta.env.BASE_URL}streettree/tokyo-trees.bin`, { signal }).then(async (response) => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return decodeStreetTrees(await response.arrayBuffer());
+    }).then((data) => {
+      if (signal.aborted) return;
+      treeMarkers = createStreetTreeMarkers(data, (marker) => select(marker));
+      markers.states = treeMarkers.states;
+      note.textContent = (note.dataset['template'] ?? '')
+        .replace('{trees}', String(data.trees.length))
+        .replace('{species}', String(data.species.length));
+      const camera = lastCamera ?? state.cameraPosition;
+      if (camera) treeMarkers.relabel(camera);
+    }).catch((reason: unknown) => {
+      if (signal.aborted) return;
+      document.querySelector<HTMLElement>('[data-street-tree-error-text]')!.textContent = String(reason);
+      document.querySelector<HTMLElement>('[data-street-tree-error]')!.hidden = false;
+    });
+    return () => select(null);
+  });
+</script>

@@ -1,0 +1,7 @@
+---
+import Persist from '../../layouts/Persist.astro';
+import { Marker } from '@mapconductor/astro-sdk';
+---
+<Persist title="Page B"><p>page b</p>
+  <Marker map="map" id="only-b" position={{ latitude: 36.25, longitude: 137.98 }} />
+</Persist>

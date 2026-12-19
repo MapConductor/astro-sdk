@@ -1,0 +1,72 @@
+---
+// The React / Vue examples' PolylinePage: a closed loop around Honolulu with a
+// draggable waypoint marker on every point; dragging one reshapes the line.
+import { Polyline, Markers, createGeoPoint } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import { POLYLINE_POINTS } from './polylineData';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+const points = POLYLINE_POINTS.map((p) => createGeoPoint(p));
+---
+<SampleLayout page="polyline" provider={provider} language={language} initialCamera={{ lat: 21.382314, lng: -157.933097, zoom: 15 }}>
+  <Polyline map={MAP_ID} id="example_polyline" points={points} strokeColor="#ff0000" strokeWidth={4} geodesic />
+  <Markers map={MAP_ID} id="polyline-waypoints" states={[]} />
+  <LoadingOverlay id="polyline-loading" />
+  <ControlPanel title={t({ en: 'Description', ja: '説明', 'es-419': 'Descripción', de: 'Beschreibung', th: 'คำอธิบาย', hi: 'विवरण' })}>
+    <p class="control-panel-note">
+      {t({
+        en: 'Drag the waypoint markers to reshape the polyline.',
+        ja: 'ウェイポイントのマーカーをドラッグすると、ポリラインの形を変更できます。',
+        'es-419': 'Arrastra los marcadores de punto de paso para cambiar la forma de la polilínea.',
+        de: 'Ziehen Sie die Wegpunkt-Marker, um die Polylinie umzuformen.',
+        th: 'ลากมาร์กเกอร์จุดผ่านเพื่อเปลี่ยนรูปทรงของโพลีไลน์',
+        hi: 'वेपॉइंट के मार्कर खींचकर पॉलीलाइन का आकार बदलें।',
+      })}
+    </p>
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import { ColorDefaultIcon, createGeoPoint, createMarkerState, type MarkerState } from '@mapconductor/js-sdk-core';
+  import { getMarkers, getPolylineState } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { loadingOverlay } from '../../lib/controls';
+  import { POLYLINE_POINTS } from './polylineData';
+
+  // Colors mirror the Android polyline/basic sample (Color.Green / Yellow / Black).
+  const GREEN = '#00ff00';
+  const YELLOW = '#ffff00';
+  const BLACK = '#000000';
+
+  onSamplePage('polyline', () => {
+    const polyline = getPolylineState('example_polyline');
+    const markers = getMarkers('polyline-waypoints');
+    Object.assign(markers, loadingOverlay('polyline-loading').bind('markers'));
+    const last = POLYLINE_POINTS.length - 1;
+    markers.states = POLYLINE_POINTS.map((point, index) => {
+      const isEndpoint = index === 0 || index === last;
+      const label = index === 0 ? 'S' : index === last ? 'E' : String(index);
+      const onDrag = (state: MarkerState) => {
+        const next = [...polyline.points];
+        next[index] = state.position;
+        polyline.points = next;
+      };
+      return createMarkerState({
+        id: `waypoint_${index}`,
+        position: createGeoPoint(point),
+        icon: new ColorDefaultIcon({ fillColor: isEndpoint ? GREEN : YELLOW, strokeColor: BLACK, label }),
+        draggable: true,
+        clickable: false,
+        onDragStart: onDrag,
+        onDrag,
+        onDragEnd: onDrag,
+      });
+    });
+  });
+</script>

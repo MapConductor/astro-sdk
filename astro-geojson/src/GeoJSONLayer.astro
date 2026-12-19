@@ -1,0 +1,28 @@
+---
+// GeoJSONLayer: react-geojson / vue-geojson's GeoJSONLayer. Children are
+// <GeoJSONFeature> / <GeoJSONFeatures>. Callbacks (onClick, ...) are the
+// GeoJSONLayerState's: build one in a script and assign getGeoJSONLayer(id).state.
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+import type { GeoJSONFeatureData } from '@mapconductor/js-geojson';
+
+interface Props {
+  id?: string;
+  /** Id of the map, when this is written outside it. */
+  map?: string;
+  features?: GeoJSONFeatureData[];
+  tileSize?: number;
+  trackFeatureUpdates?: boolean;
+  /** Initial layer style (GeoJSONLayerState's fields). Colors are 0xAARRGGBB numbers. */
+  opacity?: number;
+  strokeColor?: number;
+  fillColor?: number;
+  strokeWidth?: number;
+  pointRadius?: number;
+  visible?: boolean;
+  minZoom?: number;
+  maxZoom?: number;
+}
+const { id, map, ...params } = Astro.props;
+---
+<mc-geojson-layer id={id} map={map} params={encodeParams(params)} style="display:contents"><slot /></mc-geojson-layer>
+<script>import '@mapconductor/astro-geojson/client';</script>

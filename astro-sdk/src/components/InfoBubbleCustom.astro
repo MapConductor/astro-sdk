@@ -1,0 +1,12 @@
+---
+// InfoBubbleCustom: android-sdk's InfoBubbleCustom(marker, tailOffset) { ... }.
+// No bubble drawn: the children are the whole bubble, placed by tailOffset.
+import { encodeParams } from '../codec';
+import type { InfoBubbleCustomProps } from './types';
+type Props = InfoBubbleCustomProps;
+const { id, map, class: className, ...params } = Astro.props as Props;
+---
+<mc-info-bubble id={id} map={map} params={encodeParams(params)}
+  style="display:block;position:absolute;left:0;top:0;visibility:hidden"
+><div class:list={['mc-info-bubble-custom', className]}><slot /></div></mc-info-bubble>
+<script>import '../client/index';</script>

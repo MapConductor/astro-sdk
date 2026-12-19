@@ -1,0 +1,64 @@
+---
+// The React / Vue examples' MarkerAnimationPage (android AnimationPageViewModel.kt /
+// ios AnimationPageViewModel.swift): two markers labelled Drop / Bounce; tapping
+// one runs its animation.
+import { Markers } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+---
+<SampleLayout page="marker-animation" provider={provider} language={language}
+  initialCamera={{ lat: 21.382314, lng: -157.933097, zoom: 9 }}>
+  <Markers map={MAP_ID} id="animation-markers" states={[]} />
+  <LoadingOverlay id="animation-loading" />
+  <ControlPanel title={t({
+    en: 'Marker Animation',
+    ja: 'マーカーアニメーション',
+    'es-419': 'Animación de marcadores',
+    de: 'Marker-Animation',
+    th: 'แอนิเมชันมาร์กเกอร์',
+    hi: 'मार्कर एनिमेशन',
+  })}>
+    <p class="control-panel-note">
+      {t({
+        en: 'Tap a marker to run its animation (Drop / Bounce).',
+        ja: 'マーカーをタップすると、そのマーカーのアニメーション（Drop / Bounce）が実行されます。',
+        'es-419': 'Toca un marcador para ejecutar su animación (Drop / Bounce).',
+        de: 'Tippen Sie einen Marker an, um seine Animation abzuspielen (Drop / Bounce).',
+        th: 'แตะมาร์กเกอร์เพื่อเล่นแอนิเมชันของมาร์กเกอร์นั้น (Drop / Bounce)',
+        hi: 'किसी मार्कर पर टैप करने से उसका एनिमेशन चलता है (Drop / Bounce)।',
+      })}
+    </p>
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import { DefaultMarkerIcon, MarkerAnimation, createGeoPoint, createMarkerState } from '@mapconductor/js-sdk-core';
+  import { getMarkers } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { loadingOverlay } from '../../lib/controls';
+
+  const SPOTS = [
+    { id: 's1', name: 'Bounce', animation: MarkerAnimation.Bounce, latitude: 21.3069, longitude: -157.8583 },
+    { id: 's2', name: 'Drop', animation: MarkerAnimation.Drop, latitude: 21.4513, longitude: -158.0152 },
+  ] as const;
+
+  onSamplePage('marker-animation', () => {
+    const markers = getMarkers('animation-markers');
+    Object.assign(markers, loadingOverlay('animation-loading').bind('markers'));
+    markers.states = SPOTS.map((spot) =>
+      createMarkerState({
+        id: spot.id,
+        position: createGeoPoint({ latitude: spot.latitude, longitude: spot.longitude }),
+        icon: new DefaultMarkerIcon({ label: spot.name }),
+        onClick: (state) => state.animate(spot.animation),
+      }),
+    );
+  });
+</script>

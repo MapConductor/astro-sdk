@@ -1,0 +1,14 @@
+---
+// Circles: android-sdk's Circles(states), without one element per overlay.
+// The states go into a JSON script child; a page script replaces them with
+// getXxx(id).states = [...].
+import { encodeParams } from '../codec';
+import '../values';
+import type { CircleState } from '@mapconductor/js-sdk-core';
+import type { CollectionProps } from './types';
+type Props = CollectionProps<CircleState>;
+const { id, map, states } = Astro.props as Props;
+const json = encodeParams([...states]).replace(/</g, '\\u003c');
+---
+<mc-circles id={id} map={map} hidden><script type="application/json" set:html={json} /></mc-circles>
+<script>import '../client/index';</script>

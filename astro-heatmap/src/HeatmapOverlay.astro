@@ -1,0 +1,25 @@
+---
+// HeatmapOverlay: react-heatmap / vue-heatmap's HeatmapOverlay. Children are
+// <HeatmapPoint> / <HeatmapPoints> (or `overlay="id"` from outside). The style
+// props are the initial HeatmapOverlayState; a script assigns
+// getHeatmapOverlay(id).state (weightProvider is a function) or .points.
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+import type { HeatmapGradient, HeatmapGradientStop } from '@mapconductor/js-heatmap';
+
+interface Props {
+  id?: string;
+  /** Id of the map, when this is written outside it. */
+  map?: string;
+  radiusPx?: number;
+  opacity?: number;
+  /** A HeatmapGradient or its stops (colors are 0xAARRGGBB numbers). */
+  gradient?: HeatmapGradient | HeatmapGradientStop[];
+  maxIntensity?: number | null;
+  tileSize?: number;
+  trackPointUpdates?: boolean;
+}
+const { id, map, gradient, ...rest } = Astro.props;
+const params = { ...rest, ...(gradient ? { gradient: Array.isArray(gradient) ? gradient : [...gradient.stops] } : {}) };
+---
+<mc-heatmap-overlay id={id} map={map} params={encodeParams(params)} style="display:contents"><slot /></mc-heatmap-overlay>
+<script>import '@mapconductor/astro-heatmap/client';</script>

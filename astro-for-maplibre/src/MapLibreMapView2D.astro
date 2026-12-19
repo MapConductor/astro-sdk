@@ -1,0 +1,33 @@
+---
+// MapLibreMapView2D (Mercator by default): react-for-maplibre's / vue-for-maplibre's MapLibreMapView2D.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MapProjection, MarkerTilingOptions, PolygonTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import { MapLibreDesign } from './design';
+
+interface Props {
+  id?: string;
+  /** Initial camera (`rememberMapLibreMapViewState(cameraPosition = ...)`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`rememberMapLibreMapViewState(mapDesign = ...)`). */
+  mapDesignType?: MapLibreDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  polygonTilingOptions?: PolygonTilingOptions;
+  projection?: MapProjection;
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-')));
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-maplibre-map-view-2d" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-maplibre/client';</script>

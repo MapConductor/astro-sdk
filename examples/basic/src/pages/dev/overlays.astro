@@ -1,0 +1,53 @@
+---
+import { MapLibreMapView, MapLibreDesign } from '@mapconductor/astro-for-maplibre';
+import {
+  Marker, Circle, Polyline, Polygon, Rectangle, RasterLayer, InfoBubble,
+  ColorDefaultIcon, MarkerAnimation, RasterLayerSource, createGeoPoint,
+} from '@mapconductor/astro-sdk';
+
+const matsumotoCastle = createGeoPoint({ latitude: 36.2387, longitude: 137.9690 });
+const nawateStreet = { latitude: 36.2348, longitude: 137.9701 };
+---
+<html lang="ja"><head><meta charset="utf-8" /><title>松本まち歩きガイド</title></head>
+<body style="margin:0;font-family:sans-serif">
+<h1 style="margin:8px">松本まち歩きガイド</h1>
+<div style="height:520px">
+<MapLibreMapView id="map" mapDesignType={MapLibreDesign.OsmBrightJa}
+  cameraPosition={{ position: matsumotoCastle, zoom: 15 }}>
+  <RasterLayer id="gsi" opacity={0.35} source={RasterLayerSource.UrlTemplate({
+    template: 'https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png', tileSize: 256,
+    attributionRules: [{ attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html">地理院タイル</a>' }],
+  })} />
+  <Marker id="castle" position={matsumotoCastle} />
+  <Marker id="nawate" position={nawateStreet} draggable
+    icon={new ColorDefaultIcon({ fillColor: '#1e88e5', label: '縄' })} />
+  <Marker id="drop" position={{ latitude: 36.2370, longitude: 137.9640 }} animation={MarkerAnimation.Drop} />
+  <Circle id="circle" center={matsumotoCastle} radiusMeters={150} fillColor="rgba(255,0,0,0.2)" strokeColor="#c00" />
+  <Polyline id="route" strokeColor="#1e88e5" strokeWidth={4}
+    points={[matsumotoCastle, nawateStreet, { latitude: 36.2330, longitude: 137.9720 }]} />
+  <Polygon id="area" fillColor="rgba(0,128,0,0.25)" strokeColor="#080"
+    points={[{ latitude: 36.242, longitude: 137.973 }, { latitude: 36.242, longitude: 137.978 },
+             { latitude: 36.238, longitude: 137.978 }, { latitude: 36.238, longitude: 137.973 }]}
+    holes={[[{ latitude: 36.241, longitude: 137.975 }, { latitude: 36.241, longitude: 137.976 },
+             { latitude: 36.240, longitude: 137.976 }, { latitude: 36.240, longitude: 137.975 }]]} />
+  <Rectangle id="rect" fillColor="rgba(128,0,255,0.2)" strokeColor="#80f"
+    bounds={{ southWest: { latitude: 36.2335, longitude: 137.9600 }, northEast: { latitude: 36.2355, longitude: 137.9630 } }} />
+  <InfoBubble marker="castle"><b>松本城</b><br />国宝の天守</InfoBubble>
+  <InfoBubble marker="nawate" bubbleColor="#fffbe6" borderColor="#e0a800">縄手通り</InfoBubble>
+</MapLibreMapView>
+</div>
+<p id="log" style="margin:8px"></p>
+<script>
+  import { getMarkerState, getMapView, getCircleState, createGeoPoint } from '@mapconductor/astro-sdk/client';
+  const log = (s: string) => { document.getElementById('log')!.textContent = s; };
+
+  const castle = getMarkerState('castle');
+  castle.onClick = () => {
+    castle.position = createGeoPoint({ latitude: 36.2400, longitude: 137.9650 });
+    log('castle clicked -> moved');
+  };
+  getMarkerState('nawate').onDragEnd = (m) => log(`nawate dragged to ${m.position.latitude.toFixed(4)}`);
+  getCircleState('circle').onClick = (e) => log(`circle clicked ${e.state.radiusMeters}`);
+  getMapView('map').onMapClick = (p) => log(`map click ${p.latitude.toFixed(4)},${p.longitude.toFixed(4)}`);
+</script>
+</body></html>

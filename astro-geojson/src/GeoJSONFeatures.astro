@@ -1,0 +1,8 @@
+---
+// GeoJSONFeatures: many features at once; a page script assigns
+// getGeoJSONFeatures(id).states = [new GeoJSONFeatureState(...), ...].
+interface Props { id?: string; layer?: string }
+const { id, layer } = Astro.props;
+---
+<mc-geojson-features id={id} layer={layer} hidden></mc-geojson-features>
+<script>import '@mapconductor/astro-geojson/client';</script>

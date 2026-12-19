@@ -1,0 +1,17 @@
+---
+// InfoBubble: android-sdk's InfoBubble(marker) { ... } / InfoBubble(position) { ... }.
+// The content is this component's children, rendered here on the server; the
+// map moves this element to where the bubble belongs. `class` goes on the
+// bubble (next to mc-info-bubble), as className / class do in React / Vue.
+import { encodeParams } from '../codec';
+import '../values';
+import { infoBubblePropsRule } from '../client/infoBubbleStyles';
+import type { InfoBubbleProps } from './types';
+type Props = InfoBubbleProps;
+const { id, map, class: className, ...params } = Astro.props as Props;
+const rule = infoBubblePropsRule(params);
+---
+<mc-info-bubble id={id} map={map} params={encodeParams(params)}
+  style="display:block;position:absolute;left:0;top:0;visibility:hidden"
+><div class:list={['mc-info-bubble', rule?.className, className]}><slot /></div></mc-info-bubble>
+<script>import '../client/index';</script>

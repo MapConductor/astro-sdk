@@ -1,0 +1,50 @@
+[submodule "js-sdk-core"]
+	path = js-sdk-core
+	url = git@github.com:MapConductor/js-sdk-core.git
+[submodule "js-for-maplibre"]
+	path = js-for-maplibre
+	url = git@github.com:MapConductor/js-for-maplibre.git
+	branch = develop
+[submodule "js-geojson"]
+	path = js-geojson
+	url = git@github.com:MapConductor/js-geojson.git
+	branch = develop
+[submodule "js-kml"]
+	path = js-kml
+	url = git@github.com:MapConductor/js-kml.git
+	branch = develop
+[submodule "js-heatmap"]
+	path = js-heatmap
+	url = git@github.com:MapConductor/js-heatmap.git
+	branch = develop
+[submodule "js-marker-clustering"]
+	path = js-marker-clustering
+	url = git@github.com:MapConductor/js-marker-clustering.git
+	branch = develop
+[submodule "js-vectortile"]
+	path = js-vectortile
+	url = git@github.com:MapConductor/js-vectortile.git
+	branch = develop
+[submodule "js-pmtiles"]
+	path = js-pmtiles
+	url = git@github.com:MapConductor/js-pmtiles.git
+	branch = develop
+[submodule "js-icons"]
+	path = js-icons
+	url = git@github.com:MapConductor/js-icons.git
+	branch = develop
+[submodule "js-icons-jp"]
+	path = js-icons-jp
+	url = git@github.com:MapConductor/js-icons-jp.git
+	branch = develop
+[submodule "js-icons-us"]
+	path = js-icons-us
+	url = git@github.com:MapConductor/js-icons-us.git
+	branch = develop
+[submodule "js-icons-weather"]
+	path = js-icons-weather
+	url = git@github.com:MapConductor/js-icons-weather.git
+	branch = develop
+[submodule "js-vectorstyle"]
+	path = js-vectorstyle
+	url = git@github.com:mapconductor/js-vectorstyle.git

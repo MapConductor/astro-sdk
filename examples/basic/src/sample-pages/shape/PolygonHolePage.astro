@@ -1,0 +1,84 @@
+---
+// The React / Vue examples' PolygonHolePage: a grey mask over the Sapporo area
+// with two triangular holes whose vertices are draggable markers. The camera is
+// kept inside the mask (restrictBounds in React / Vue: set from the script here,
+// since the layout's map is shared and samplePage.ts clears it on every page).
+import { Polygon, Markers } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import ControlPanel from '../../components/ControlPanel.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { i18n } from '../../samples/i18n';
+import { MAP_ID } from '../../lib/mapId';
+import { OUTER_POINTS, INITIAL_HOLES } from './polygonHoleData';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+const t = i18n(language);
+---
+<SampleLayout page="polygon-hole" provider={provider} language={language} initialCamera={{ lat: 43.0602, lng: 141.3195, zoom: 11 }}>
+  <Polygon map={MAP_ID} id="world-hole" points={[...OUTER_POINTS]} holes={INITIAL_HOLES.map((hole) => [...hole])}
+    fillColor="rgba(120, 120, 128, 0.8)" strokeColor="#ef4444" strokeWidth={2} />
+  <Markers map={MAP_ID} id="polygon-hole-vertices" states={[]} />
+  <LoadingOverlay id="polygon-hole-loading" />
+  <ControlPanel title={t({ en: 'Polygon with Holes', ja: '穴付きポリゴン', 'es-419': 'Polígono con huecos', de: 'Polygon mit Löchern', th: 'โพลีกอนแบบมีรู', hi: 'छेद वाला पॉलीगॉन' })}>
+    <p class="control-panel-note">
+      {t({
+        en: 'Drag hole vertex markers to reshape the holes.',
+        ja: '穴の頂点マーカーをドラッグして形を変更できます。',
+        'es-419': 'Arrastra los marcadores de vértice de los huecos para cambiar su forma.',
+        de: 'Ziehen Sie die Eckpunkt-Marker der Löcher, um sie umzuformen.',
+        th: 'ลากมาร์กเกอร์จุดยอดของรูเพื่อเปลี่ยนรูปทรงของรู',
+        hi: 'छेद के शीर्ष मार्कर खींचकर छेदों का आकार बदलें।',
+      })}
+    </p>
+  </ControlPanel>
+</SampleLayout>
+
+<script>
+  import { ColorDefaultIcon, createGeoPoint, createGeoRectBounds, createMarkerState, type GeoPoint, type MarkerState } from '@mapconductor/js-sdk-core';
+  import { getMarkers, getPolygonState } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { loadingOverlay } from '../../lib/controls';
+  import { INITIAL_HOLES } from './polygonHoleData';
+
+  const HOLE_MARKER_COLORS = ['#2563eb', '#f97316'];
+  // Matches OUTER_POINTS exactly, so panning stops right at the edge of the mask.
+  const RESTRICT_BOUNDS = createGeoRectBounds({
+    southWest: createGeoPoint({ latitude: 42.0, longitude: 140.0 }),
+    northEast: createGeoPoint({ latitude: 44.2, longitude: 142.8 }),
+  });
+
+  onSamplePage('polygon-hole', ({ map }) => {
+    map.cameraRestriction = { bounds: RESTRICT_BOUNDS };
+    const polygon = getPolygonState('world-hole');
+    const markers = getMarkers('polygon-hole-vertices');
+    Object.assign(markers, loadingOverlay('polygon-hole-loading').bind('markers'));
+
+    // The page's own rings (Vue's `holes` ref): the SDK unions overlapping holes
+    // in the state before the first add, so polygon.holes is not the two triangles.
+    let holes: GeoPoint[][] = INITIAL_HOLES.map((hole) => hole.map((point) => createGeoPoint(point)));
+
+    markers.states = INITIAL_HOLES.flatMap((hole, holeIndex) => hole.map((point, vertexIndex) => {
+      const updateHoleVertex = (marker: MarkerState) => {
+        holes = holes.map((prevHole, prevHoleIndex) => prevHoleIndex !== holeIndex
+          ? prevHole
+          : prevHole.map((prevPoint, prevVertexIndex) => prevVertexIndex === vertexIndex ? marker.position : prevPoint));
+        polygon.holes = holes;
+      };
+      return createMarkerState({
+        id: `hole-${holeIndex}-${vertexIndex}`,
+        position: createGeoPoint(point),
+        draggable: true,
+        clickable: false,
+        icon: new ColorDefaultIcon({
+          fillColor: HOLE_MARKER_COLORS[holeIndex] ?? '#64748b',
+          label: `${holeIndex + 1}-${vertexIndex + 1}`,
+          labelTextColor: '#ffffff',
+          strokeColor: '#ffffff',
+        }),
+        onDrag: updateHoleVertex,
+        onDragEnd: updateHoleVertex,
+      });
+    }));
+  });
+</script>

@@ -1,0 +1,32 @@
+---
+import { MapLibreMapView2D, MapLibreDesign } from '@mapconductor/astro-for-maplibre';
+import { Markers, createMarkerState, createGeoPoint } from '@mapconductor/astro-sdk';
+
+const states = Array.from({ length: 10000 }, (_, i) => createMarkerState({
+  id: `m${i}`,
+  position: createGeoPoint({ latitude: 35.5 + ((i * 7919) % 1000) / 1000, longitude: 139.2 + ((i * 104729) % 1000) / 1000 }),
+}));
+---
+<html><head><meta charset="utf-8" /><title>bulk</title></head><body style="margin:0">
+<div style="height:600px">
+<MapLibreMapView2D id="map" mapDesignType={MapLibreDesign.OsmBrightJa}
+  cameraPosition={{ position: { latitude: 36.0, longitude: 139.7 }, zoom: 8 }}>
+  <Markers id="ssr" states={states} />
+  <Markers id="client" states={[]} />
+</MapLibreMapView2D>
+</div>
+<p id="log"></p>
+<script>
+  import { getMapView, getMarkers, createMarkerState, createGeoPoint } from '@mapconductor/astro-sdk/client';
+  const t0 = performance.now();
+  getMapView('map').loaded.then(() => { document.getElementById('log')!.textContent = `loaded ${(performance.now() - t0).toFixed(0)}ms`; });
+  (window as any).addClient = (n: number) => {
+    const t = performance.now();
+    getMarkers('client').states = Array.from({ length: n }, (_, i) => createMarkerState({
+      id: `c${i}`,
+      position: createGeoPoint({ latitude: 34 + Math.random() * 3, longitude: 138 + Math.random() * 3 }),
+    }));
+    return performance.now() - t;
+  };
+</script>
+</body></html>

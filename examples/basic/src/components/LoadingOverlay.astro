@@ -1,0 +1,8 @@
+---
+// The examples' LoadingOverlay; drive it with loadingOverlay(id).bind(key) (lib/controls.ts).
+interface Props { id: string; text?: string }
+const { id, text = 'Loading...' } = Astro.props;
+---
+<div class="loading-overlay" role="status" aria-live="polite" id={id} hidden>
+  <div class="loading-overlay-dialog"><span class="loading-overlay-spinner" aria-hidden="true"></span>{text}</div>
+</div>

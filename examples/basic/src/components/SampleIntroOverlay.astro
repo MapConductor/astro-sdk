@@ -1,0 +1,46 @@
+---
+// The examples' SampleIntroOverlay: a one-time "how to try this sample" dialog
+// over the map. Rendered hidden; shown in the browser if the page has not been
+// seen this session (the record lives in memory, as in React / Vue).
+import { translate, type SupportedLanguage } from '../samples/language';
+import { getSampleIntro } from '../samples/sampleIntro';
+interface Props { page: string; language: SupportedLanguage }
+const { page, language } = Astro.props;
+const intro = getSampleIntro(page);
+const instruction = intro ? intro.instruction[language] ?? intro.instruction.en : '';
+---
+{intro && (
+  <div class="sample-intro-overlay" role="dialog" aria-modal="true" aria-labelledby="sample-intro-title" data-sample-intro={page} hidden>
+    <div class="sample-intro-dialog" data-intro-dialog>
+      <h2 id="sample-intro-title" class="sample-intro-title">{translate(language, { en: 'How to try this sample', ja: 'このサンプルの使い方', 'es-419': 'Cómo probar este ejemplo', de: 'So probieren Sie dieses Beispiel aus', th: 'วิธีลองตัวอย่างนี้', hi: 'यह सैंपल कैसे आज़माएँ' })}</h2>
+      {intro.gif && <img class="sample-intro-gif" src={intro.gif} alt="" loading="lazy" data-intro-gif />}
+      <p class="sample-intro-instruction">{instruction}</p>
+      <button type="button" class="sample-intro-close" data-intro-close>{translate(language, { en: 'Got it', ja: '閉じる', 'es-419': 'Entendido', de: 'Verstanden', th: 'เข้าใจแล้ว', hi: 'समझ गया' })}</button>
+    </div>
+  </div>
+)}
+<script>
+  import { hasSeenIntro, markIntroSeen } from '../samples/sampleIntro';
+  document.addEventListener('astro:page-load', () => {
+    const overlay = document.querySelector<HTMLElement>('[data-sample-intro]');
+    if (!overlay) return;
+    const page = overlay.dataset['sampleIntro']!;
+    if (hasSeenIntro(page)) return;
+    const gif = overlay.querySelector<HTMLImageElement>('[data-intro-gif]');
+    gif?.addEventListener('error', () => gif.remove());
+    overlay.hidden = false;
+    const close = overlay.querySelector<HTMLButtonElement>('[data-intro-close]')!;
+    close.focus();
+    const dismiss = () => {
+      markIntroSeen(page);
+      overlay.hidden = true;
+      window.removeEventListener('keydown', onKey);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') dismiss(); };
+    window.addEventListener('keydown', onKey);
+    overlay.addEventListener('click', dismiss);
+    overlay.querySelector('[data-intro-dialog]')!.addEventListener('click', (e) => e.stopPropagation());
+    close.addEventListener('click', dismiss);
+    document.addEventListener('astro:before-swap', () => window.removeEventListener('keydown', onKey), { once: true });
+  });
+</script>

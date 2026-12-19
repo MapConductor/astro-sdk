@@ -1,0 +1,98 @@
+---
+// The React / Vue examples' StoreMapPage: stores with image icons; a click
+// opens a bubble on that store (InfoBubble anchored from the script), a map
+// click closes it.
+import { Markers, InfoBubble } from '@mapconductor/astro-sdk';
+import SampleLayout from '../../layouts/SampleLayout.astro';
+import LoadingOverlay from '../../components/LoadingOverlay.astro';
+import { MAP_ID } from '../../lib/mapId';
+import type { SamplePageProps } from '../ported';
+
+const { provider, language } = Astro.props as SamplePageProps;
+---
+<SampleLayout page="map" provider={provider} language={language} initialCamera={{ lat: 21.382314, lng: -157.933097, zoom: 10 }}>
+  <Markers map={MAP_ID} id="stores" states={[]} />
+  <LoadingOverlay id="stores-loading" />
+  <InfoBubble map={MAP_ID} id="store-bubble" bubbleColor="#ffffff">
+    <div style="min-width:220px;max-width:280px;color:#111827">
+      <div style="font-weight:700;font-size:15px;margin-bottom:2px" data-store-name></div>
+      <div style="font-size:13px;line-height:1.35;margin-bottom:8px" data-store-address></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin-bottom:8px" data-store-features>
+        <span data-store-instore>● In store eating</span>
+        <span data-store-drive>● Drive Through</span>
+      </div>
+      <button type="button" data-store-directions
+        style="display:inline-flex;align-items:center;gap:8px;border:0;border-radius:16px;padding:8px 12px;background:#f5f5f5;color:#111827;font-weight:700;cursor:pointer">
+        <span style="width:12px;height:12px;border-radius:50%;background:#111827;display:inline-block"></span>
+        Get Directions
+      </button>
+    </div>
+  </InfoBubble>
+</SampleLayout>
+
+<script>
+  import { ImageDefaultIcon, createGeoPoint, createMarkerState, type MarkerState } from '@mapconductor/js-sdk-core';
+  import { getInfoBubble, getMarkers } from '@mapconductor/astro-sdk/client';
+  import { onSamplePage } from '../../lib/samplePage';
+  import { loadingOverlay } from '../../lib/controls';
+  import { STORES, type StoreInfo } from '../../data/storeData';
+
+  const STORE_ICON_URLS: Record<string, string> = {
+    coffee_bean: '/store-icons/coffee_bean.webp',
+    honolulu_coffee: '/store-icons/honolulu_coffee.webp',
+    coffee_extra: '/store-icons/coffee_extra.webp',
+    starbucks: '/store-icons/starbucks.webp',
+  };
+
+  function loadImage(url: string): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error(`Failed to load icon: ${url}`));
+      img.src = url;
+    });
+  }
+
+  onSamplePage('map', ({ map, signal }) => {
+    const markers = getMarkers('stores');
+    Object.assign(markers, loadingOverlay('stores-loading').bind('markers'));
+    const bubble = getInfoBubble('store-bubble');
+    const q = <T extends HTMLElement>(sel: string) => bubble.querySelector<T>(sel)!;
+    let selected: StoreInfo | null = null;
+
+    const select = (state: MarkerState | null) => {
+      selected = state ? (state.extra as unknown as StoreInfo) : null;
+      if (selected) {
+        q('[data-store-name]').textContent = selected.name;
+        q('[data-store-address]').textContent = selected.address;
+        q('[data-store-instore]').hidden = !selected.instore;
+        q('[data-store-drive]').hidden = !selected.driveThrough;
+        q('[data-store-features]').hidden = !selected.instore && !selected.driveThrough;
+      }
+      bubble.marker = state;
+    };
+    q('[data-store-directions]').addEventListener('click', () => {
+      if (!selected) return;
+      window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(selected.address)}`, '_blank', 'noopener,noreferrer');
+    }, { signal });
+    map.onMapClick = () => select(null);
+
+    Promise.all(Object.entries(STORE_ICON_URLS).map(async ([key, url]) => [key, await loadImage(url)] as const))
+      .then((entries) => Object.fromEntries(entries), (error) => { console.error('Failed to preload store icons', error); return {} as Record<string, HTMLImageElement>; })
+      .then((images) => {
+        if (signal.aborted) return;
+        markers.states = STORES.map(({ lat, lng, ...info }) => {
+          const img = images[info.store] ?? images['starbucks'];
+          return createMarkerState({
+            position: createGeoPoint({ latitude: lat, longitude: lng }),
+            extra: info as never,
+            icon: img ? new ImageDefaultIcon({ backgroundImage: img }) : null,
+            clickable: true,
+            draggable: true,
+            onClick: (state) => select(state),
+          });
+        });
+      });
+    return () => select(null);
+  });
+</script>
