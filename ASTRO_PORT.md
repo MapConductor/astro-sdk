@@ -148,7 +148,12 @@ const matsumotoCastle = { latitude: 36.2387, longitude: 137.9690 };
        - 残り: Camera Sync（複数プロバイダ、段 3 の後）。
 - [ ] 5. Safari / Firefox で persist（moveBefore が無い経路）を確認。
 - [ ] 6. 残り 14 プロバイダ、拡張、公開 API の門番、docs サイトのサンプル。
-- [ ] 7. 「当面の重複」を `js-sdk-core` へ移し、react / vue / astro を切り替える（VUE_PORT の 5 と同じ作業）。
+- [x] 7. 「当面の重複」を `js-sdk-core` へ移し、react / vue / astro を切り替える（VUE_PORT の 5 と同じ作業）。
+       2026-12-19（MapConductor/parity の段 2a・2b、js-sdk-core#69・#70）。OwnedOverlays・AddProgressTracker・
+       MarkerAnimationStore・MapViewScope・infoBubbleStyles・boundsRing・syncXxxState・吹き出しの配置・
+       resolveMapAttributions は core から。MapViewElement の配線は core の MapViewBinder。InfoBubbleEntry は
+       core のものを継承し、要素は `content` に入る（旧 `element`）。Astro の sync が点列・中心を値で比べていたのは
+       core 側を揃えた。smoke（13・13・57・45・43・75・43）と astro check は全 OK。
 
 ## リポジトリ構成（2026-12-19 決定）
 
@@ -160,8 +165,8 @@ submodule で共有、`examples/` は親に直接置く。`spike/` は使い捨�
 
 Astro 版を先に作る。「当面の重複」（OwnedOverlays / MarkerAnimationStore / MapViewScope /
 infoBubbleStyles / AddProgress の追跡部 / syncXxxState）は **いったん astro-sdk にコピー**し、
-React / Vue / Astro の 3 つが揃ってから `js-sdk-core` へまとめて移す。コピーしたファイルの先頭には
-「js-sdk-vue/src/... のコピー。core へ移す予定（ASTRO_PORT.md）」と書いておく。
+React / Vue / Astro の 3 つが揃ってから `js-sdk-core` へまとめて移す（2026-12-19 に移し終えた。進捗 7）。
+以後、フレームワーク非依存の部品は astro-sdk に写さず js-sdk-core に置く。
 
 ## 既知の問題
 

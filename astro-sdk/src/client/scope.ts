@@ -1,68 +1,23 @@
 import {
-  OverlayCollector,
-  type MarkerState,
-  MarkerOverlay,
-  type CircleState,
-  circleMutations,
-  CircleOverlay,
-  type PolylineState,
-  polylineMutations,
-  PolylineOverlay,
-  type PolygonState,
-  polygonMutations,
-  PolygonOverlay,
-  type GroundImageState,
-  GroundImageOverlay,
-  type RasterLayerState,
-  RasterLayerOverlay,
-  type MapOverlayInterface,
-  MapOverlayRegistry,
-  type GeoPoint,
-  type MarkerIcon,
-  type Offset,
+  MapViewScope as CoreMapViewScope,
+  type InfoBubbleEntry as CoreInfoBubbleEntry,
 } from '@mapconductor/js-sdk-core';
-import { MarkerAnimationStore } from './MarkerAnimationStore';
 
 /**
- * One bubble on a map. js-sdk-vue's entry returns a Teleport target; here the
- * bubble is the server-rendered `<mc-info-bubble>` element itself, which the
- * map view positions where it belongs.
+ * One bubble on a map: js-sdk-core's entry, whose content is the
+ * server-rendered `<mc-info-bubble>` element itself, which the map view
+ * positions where it belongs (js-sdk-vue's returns a Teleport target).
  */
-export interface InfoBubbleEntry {
-  readonly id: string;
-  readonly positionProvider: () => GeoPoint;
+export interface InfoBubbleEntry extends CoreInfoBubbleEntry {
   readonly markerId: string | null;
-  readonly icon: MarkerIcon | null;
-  readonly tailOffset: Offset;
-  readonly element: HTMLElement;
+  readonly content: HTMLElement;
 }
 
 /**
- * The overlays on one map. Class part identical to js-sdk-vue's / js-sdk-react's
- * `MapViewScope` (to move to js-sdk-core, ASTRO_PORT.md step 7).
+ * The overlays on one map: js-sdk-core's `MapViewScope` (Android's core
+ * `MapViewScope`), with Astro's bubble entries.
  */
-export class MapViewScope {
-  readonly markerCollector = new OverlayCollector<MarkerState>();
-  readonly markerAnimationStore = new MarkerAnimationStore();
-  readonly circleCollector = new OverlayCollector<CircleState>(circleMutations);
-  readonly polylineCollector = new OverlayCollector<PolylineState>(polylineMutations);
-  readonly polygonCollector = new OverlayCollector<PolygonState>(polygonMutations);
-  readonly groundImageCollector = new OverlayCollector<GroundImageState>();
-  readonly rasterLayerCollector = new OverlayCollector<RasterLayerState>();
-  readonly bubbleCollector = new OverlayCollector<InfoBubbleEntry>();
-
-  /** Android SDK's `MapViewScope.buildRegistry()`. */
-  buildRegistry(): MapOverlayRegistry {
-    const registry = new MapOverlayRegistry();
-    registry.register(new MarkerOverlay(this.markerCollector) as MapOverlayInterface<unknown>);
-    registry.register(new CircleOverlay(this.circleCollector) as MapOverlayInterface<unknown>);
-    registry.register(new PolylineOverlay(this.polylineCollector) as MapOverlayInterface<unknown>);
-    registry.register(new PolygonOverlay(this.polygonCollector) as MapOverlayInterface<unknown>);
-    registry.register(new GroundImageOverlay(this.groundImageCollector) as MapOverlayInterface<unknown>);
-    registry.register(new RasterLayerOverlay(this.rasterLayerCollector) as MapOverlayInterface<unknown>);
-    return registry;
-  }
-}
+export class MapViewScope extends CoreMapViewScope<InfoBubbleEntry> {}
 
 /** Written by the server on every map view element (see {@link hostOf}). */
 export const MAP_HOST_ATTR = 'data-mc-map';
