@@ -317,7 +317,7 @@ export abstract class MapViewElement<
     this.animationLayer?.remove();
     this.attributionEl?.remove();
     this.animationLayer = this.attributionEl = null;
-    for (const img of this.animationImages.values()) img.remove();
+    for (const { img } of this.animationImages.values()) img.remove();
     this.animationImages.clear();
   }
 
@@ -430,15 +430,19 @@ export abstract class MapViewElement<
     el.style.visibility = width > 0 || height > 0 ? 'visible' : 'hidden';
   }
 
-  /** MarkerAnimationLayer: one <img> per running Drop / Bounce, driven by rAF. */
-  private animationImages = new Map<string, HTMLImageElement>();
+  /**
+   * MarkerAnimationLayer: one <img> per running Drop / Bounce, driven by rAF.
+   * One run per entry: a new animation of a marker is a new entry (js-sdk-core's
+   * store finishes the old one first), and gets a new <img>.
+   */
+  private animationImages = new Map<string, { entry: MarkerAnimationOverlayEntry; img: HTMLImageElement }>();
 
   private syncAnimations(entries: MarkerAnimationOverlayEntry[], ctrl: C, state: S): void {
     const layer = this.animationLayer;
     if (!layer) return;
-    const ids = new Set(entries.map((e) => e.id));
-    for (const [id, img] of this.animationImages) {
-      if (!ids.has(id)) { img.remove(); this.animationImages.delete(id); }
+    const running = new Map(entries.map((e) => [e.id, e]));
+    for (const [id, shown] of this.animationImages) {
+      if (running.get(id) !== shown.entry) { shown.img.remove(); this.animationImages.delete(id); }
     }
     if (entries.length > 0 && !ScreenProjectionRequirement.check(state.serviceRegistry, 'this provider', 'marker animation overlay')) return;
     for (const entry of entries) {
@@ -451,7 +455,7 @@ export abstract class MapViewElement<
       img.alt = '';
       img.style.cssText = 'position:absolute;left:0;top:0;opacity:0;will-change:transform';
       layer.append(img);
-      this.animationImages.set(entry.id, img);
+      this.animationImages.set(entry.id, { entry, img });
       this.runAnimation(entry, img, ctrl);
     }
   }
