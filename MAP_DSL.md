@@ -1,18 +1,49 @@
 # 地図 DSL（案）
 
-Markdown の中に地図を書くための記法。2026-12-29 に方向を合意、この文書は**文法の案**（未実装）。
+Markdown の中に地図を書くための記法。2026-12-29 に方向を合意し、議論を踏まえて更新した**文法の案**（未実装）。
 決まったら「未決」を消し、実装の進捗をここに足す。
 
 ## 目的と原則
 
-- Astro の強みは Markdown で書けること。地図も `.md` の中にそのまま書けるようにする。
+### 「地図という文章」を書く
+
+Markdown や Astro を使う目的は、情報を文章として残すことにある。地図も文章と同じように、ドキュメントを構成する
+表現要素の一つとして `.md` の中に書けるようにする。
+
+- **この DSL は地図アプリケーションを作るためではなく、文章の中に「地図という文章」を書くための記法である。**
+  Mermaid が図をドキュメントの一部にするのと同じ位置付けを目指す。
+- 地図を表示できない環境でも、ソースを読めば何を伝えようとしているか分かることを重視する。
+- 既存の MapConductor SDK の全機能を再現することは目指さない。Markdown が HTML の完全な代替ではないように、
+  地図 DSL も SDK の完全な代替ではない。KML のように詳細な設定を多数の入れ子にして表現する方式は採らない。
+- InfoBubble の内容を Markdown で書けることを、この DSL の中心的な機能の一つとする。地図中の場所と説明文・写真・
+  リンク等を結び付け、地図を読み進める体験を作る。独自のリッチテキスト記法は設けない。
+- インタラクションは地図を読み、情報を理解するために必要な範囲にとどめる。状態と条件によって表示を宣言し、
+  `show()` / `hide()` のような専用命令を増やさない。
+
+### MapConductor らしさ
+
 - MapConductor の売りは「どのプラットフォームでも文法が同じ」こと。この DSL は
-  **「Android に DSL があったらこう書く」**を写したもので、Kotlin・Swift・TypeScript に並ぶ 5 つめの言語版として扱う。
+  **「Android に DSL があったらこう書く」**を写したもので、Kotlin・Swift・TypeScript などに並ぶ言語版として扱う。
+  現時点では Android SDK 自体にこの DSL を搭載する予定はなく、文法を設計する上での基準とする。
   - **要素名・プロパティ名・イベント名は Android と同じ。** 違うのは値の書き方と記号だけ
-    （Swift 版・TS 版と同じ規則）。
-  - Android に無い短縮形は入れない（ASTRO_PORT.md の 2026-12-19 の決定と同じ）。
+    （Swift 版・TS 版と同じ規則）。InfoBubble の本文はホスト環境に合わせて Markdown とする。
+  - Android に無い短縮形は入れない（ASTRO_PORT.md の 2026-12-19 の決定と同じ）。イベントも `onClick { … }` のように
+    Android と同じ名前を使い、`@click` には置き換えない方針とする。
 - いまの `.astro` コンポーネント（`<MapLibreMapView>` / `<Marker>` …）は残す。DSL は入口を 1 つ足すだけで、
-  中では同じ `<mc-*>` 要素と `js-for-*` を使う。
+  中では同じ `<mc-*>` 要素と `js-for-*` を使う。DSL の範囲を超える処理は既存コンポーネントとスクリプトで記述する。
+
+### 機能を選ぶ基準
+
+| 種類 | 方針 |
+|---|---|
+| 地理的な情報・表現（位置、形状、地図デザイン、線・面の色分け等） | DSL で定義する |
+| 情報を読むためのインタラクション（選択、InfoBubble 等） | 必要最小限に対応する |
+| UI の装飾（吹き出しの色、余白、枠、角丸、尾の形等） | Astro 側のテーマや CSS、SDK の既定値に委ねる |
+| レンダリングの内部設定（`tileSize` 等） | SDK に委ねる |
+| 複雑なアプリケーションロジック | 既存の Astro コンポーネントとスクリプトに委ねる |
+
+色は一律に除外しない。地図の線や面の色は、経路や領域を区別するなど地理的な情報を伝えるための表現だからである。
+文章の装飾やレンダリングの調整を目的とする設定とは区別する。
 
 ## 例
 
@@ -44,7 +75,11 @@ MapLibreMapView {
         InfoBubble {
             marker = selectedMarker
             content {
-                **国宝** 松本城。[公式サイト](https://www.matsumoto-castle.jp/)
+                ## 松本城
+
+                天守は**国宝**に指定されています。
+
+                [公式サイト](https://www.matsumoto-castle.jp/)
             }
         }
     }
@@ -52,7 +87,7 @@ MapLibreMapView {
 ```
 ````
 
-Android で同じものを書くとこうなる（対応を確かめるための参考）:
+Android で同じ地図と選択処理を書くとこうなる（対応を確かめるための参考。本文の Markdown 表現は Astro 側の特徴）:
 
 ```kotlin
 var selectedMarker by remember { mutableStateOf<MarkerState?>(null) }
@@ -78,7 +113,7 @@ MapLibreMapView(
 - Markdown のコードブロック ```` ```mapconductor ````。`.md` でも `.mdx` でも書ける。
 - astro-sdk の integration（いま `tile-sw.js` を置いているもの）が remark プラグインを登録し、ビルド時に
   コードブロックを地図に変える。利用者が足すのは integration だけ。
-- GitHub やエディタでは普通のコードブロックとして表示される（崩れない）。
+- GitHub やエディタでは通常のコードブロックとして表示される。地図が描画されなくても、地図の定義と本文が読める。
 
 ## 要素（v1）
 
@@ -86,20 +121,67 @@ MapLibreMapView(
 
 | 要素 | プロパティ（Android と同じ名前） | イベント |
 |---|---|---|
-| `MapLibreMapView`（他のプロバイダは Astro で対応したら足す） | `cameraPosition` ほか、いまの `<MapLibreMapView>` が受け取るもの | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMove` / `onCameraMoveEnd` / `onMapLoaded` |
+| `MapLibreMapView`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition`（その他は未決） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMove` / `onCameraMoveEnd` / `onMapLoaded` |
 | `Marker` | `id` `position` `zIndex` `clickable` `draggable` `icon` `animation` | `onClick` / `onDragStart` / `onDrag` / `onDragEnd` / `onAnimateStart` / `onAnimateEnd` |
 | `Circle` | `id` `center` `radiusMeters` `strokeColor` `strokeWidth` `fillColor` `zIndex` `geodesic` `clickable` | `onClick` |
 | `Polyline` | `id` `points`（または `bounds`） `strokeColor` `strokeWidth` `geodesic` `clickable` `zIndex` | `onClick` |
 | `Polygon` | `id` `points` `holes`（または `bounds`） `strokeColor` `strokeWidth` `fillColor` `geodesic` `clickable` `zIndex` | `onClick` |
 | `Rectangle` | `id` `bounds` `strokeColor` `strokeWidth` `fillColor` `clickable` `zIndex` | `onClick` |
-| `GroundImage` | `id` `bounds` `imageUrl` `opacity` `tileSize` `clickable` | `onClick` |
+| `GroundImage` | `id` `bounds` `imageUrl` `opacity` `clickable` | `onClick` |
 | `RasterLayer` | `id` `source` `opacity` `visible` `zIndex` | — |
-| `InfoBubble` | `marker` または `position`、`bubbleColor` `borderColor` `borderWidth` `contentPadding` `cornerRadius` `tailSize`、`content { … }` | — |
+| `InfoBubble` | `marker` または `position`、`content { … }` | — |
 
 - `extra` は v1 では書けない（スクリプトで state に入れる）。
 - 一括の要素（`Markers` など）と拡張（GeoJSON・KML・クラスタリングなど）は v1 に入れない。データを大量に
   載せるページはいまの部品とスクリプトで書く。
 - `Marker` に `content`（吹き出し以外の中身）は無い。吹き出しの中身だけが Markdown。
+- InfoBubble の `contentPadding` / `cornerRadius` / `tailSize` は DSL では公開しない。同じ原則により、
+  `bubbleColor` / `borderColor` / `borderWidth` も公開せず、装飾はホスト側に委ねる。
+- `GroundImage` の `tileSize` は公開しない。
+- `animation` と `onAnimate*` は元案に合わせて表に残したが、読み物としての用途を考え、v1 で必要かは未決。
+
+## InfoBubble と Markdown
+
+InfoBubble は地図上の場所に文章を結び付ける手段であり、単なる UI の吹き出し以上の意味を持つ。
+位置や対象のマーカーは MapConductor の文法で指定し、本文は Markdown で記述する。
+
+```mapconductor
+MapLibreMapView {
+    cameraPosition = MapCameraPosition(position = (36.238, 137.969), zoom = 15)
+
+    Marker {
+        id = "castle"
+        position = (36.238, 137.969)
+        icon = DefaultMarkerIcon(label = "城")
+    }
+
+    InfoBubble {
+        marker = "castle"
+        content {
+            ## 松本城
+
+            天守は**国宝**に指定されています。
+
+            ![松本城](./images/castle.jpg)
+
+            - 所在地：長野県松本市
+            - [公式サイト](https://www.matsumoto-castle.jp/)
+        }
+    }
+}
+```
+
+上記の画像パスは Markdown ファイルと一緒に画像を配置する場合の例。
+
+- `content { … }` 内は DSL の式や文としてではなく、Markdown の本文として扱う。ここでは `//` を DSL コメントとして解釈しない。
+- 見出し、段落、強調、リスト、リンク、画像、コードなどの既存の Markdown 表現を利用できるようにする。
+  表などの拡張記法は、親ドキュメントの Markdown 処理設定に合わせられることを目指す。
+- カスタムのリッチテキスト文法や、本文中の変数展開・JavaScript・MDX コンポーネントは v1 では導入しない。
+- リンクや画像の相対パスは、地図を記述している Markdown ドキュメントと同じ基準で解決する方針。
+  Astro のアセット処理との整合性は実装時に検証する。
+- 本文と吹き出しの装飾はサイトのテーマ、CSS、および SDK の既定値に委ねる。
+- Markdown の構造と意図した改行を保持する。共通の字下げの除去、本文中の波括弧やコードフェンスと
+  DSL の終端 `{ }` を区別する具体的な構文規則は未決。
 
 ## 値の書き方
 
@@ -134,17 +216,23 @@ MapLibreMapView(
 | `if` / `else` | 地図ビューのブロック、イベントの中 | `if (selectedMarker != null) { … } else { … }` |
 
 文は 1 行に 1 つ（Kotlin と同じく改行で区切る）。ブロックは `{ }`。コメントは `//`。
+`onClick { marker -> selectedMarker = marker }` のような単一文のインラインブロックも許す。
+この規則は `content { … }` の Markdown 本文には適用しない。
 
 式で書けるのは、値・var の参照・プロパティの参照（`marker.position`）・`==` / `!=` だけ。
 
-**入れないもの**: ループ、関数、計算（`+` など）、文字列の連結、JavaScript の埋め込み。
-これらが要るページは、いまの部品と `<script>` で書く。
+**入れないもの**: ループ、ユーザー定義の関数、任意の関数・メソッド呼び出し、計算（`+` など）、文字列の連結、
+JavaScript の埋め込み、`show()` / `hide()` のような DSL 専用命令。値のオブジェクトの記述は上記の許可された型に限る。
+
+InfoBubble の表示・非表示は `var` への代入と `if` によって、その要素が宣言されるかどうかで表現する。
+ユースケースの追加に応じて DSL を汎用プログラミング言語へ拡張するのではなく、これらが要るページは、
+いまの部品と `<script>` で書く。
 
 ## 評価の規則
 
 Compose の content と同じ考え方。
 
-1. **`var` は `remember { mutableStateOf(…) }` と同じ。** 地図ビューが生きている間だけ値を持つ。
+1. **`var` は `remember { mutableStateOf(…) }` と同じ。** 地図ビューが生きている間だけ値を持つ。初期値は最初だけ評価し、再評価のたびに初期化しない。地図ごとにスコープを分ける。
 2. **イベントで `var` が変わったら、地図ビューのブロックを最初から評価し直す。** イベント 1 回の中の変更は
    まとめて 1 回だけ評価し直す。結果は js-sdk-core の `MapViewBinder` / `OwnedOverlays` に渡し、差だけ地図に
    反映する（同じ id は「写す」。iOS・Flutter と同じ「毎回全部を渡して差を取る」形）。
@@ -159,19 +247,30 @@ Compose の content と同じ考え方。
        onDragEnd { marker -> castlePosition = marker.position }
    }
    ```
-4. **`id` を書かない要素は、ブロックの中の位置で見分ける**（Compose が書いた位置で見分けるのと同じ）。
-   `if` で出し入れするものや、イベントやスクリプトから指すものには `id` を書く。
+4. **`id` を書かない要素は、構文木上の宣言位置で見分ける**（Compose が書いた位置で見分けるのと同じ）。
+   評価結果内の並び順ではなく、宣言位置を基準とすることで `if` による挿入・削除で他の要素の ID がずれることを避ける。
+   `if` で出し入れする要素は必要に応じて、イベントやスクリプトから ID で参照する要素には明示的に `id` を書く。
 5. **イベントの引数は Android の型と同じ。** `Marker` の `onClick` は MarkerState、`onMapClick` は座標。
+
+実装時の注意：地図ビューの再評価で、選択状態の変更などカメラと無関係な操作をした際に、カメラが初期位置へ戻らないようにする。
+初期カメラと明示的に更新された `cameraPosition` の適用規則は未決。
+また、イベントで State のプロパティを直接変更しても、次の再評価で宣言中の値によって上書きされる場合がある。
+再評価後も変更を持続させる必要がある場合は、そのプロパティを `var` に結び付ける。
 
 ## ビルドと実行
 
 - **ビルド時**: remark プラグインがコードブロックを読み、文法の誤りや知らない名前があればビルドを止める
   （ファイル名・行・列と、近い名前の候補を出す）。`var` の初期値で 1 回評価し、その結果を `<mc-*>` 要素の
-  HTML として出す。JavaScript が動く前から地図とマーカーが出る。
+  HTML として出す。JavaScript が動く前には地図の宣言・必要な HTML が存在するが、インタラクティブな地図の描画は
+  ブラウザで SDK が初期化されてから行われる。
 - **ブラウザ**: `var` もイベントも無いブロックは、いまの `<mc-*>` 要素だけで動く（追加のコードは読まない）。
   あるブロックは、構文木を属性で受け取った小さなインタプリタが、イベントのたびに評価し直す。
-  **JavaScript として実行しない**ので、CMS など他の人が書いた Markdown を載せても任意のコードは動かない。
-- **実行時の誤り**（`null` のプロパティを読んだ等）はコンソールに出し、そのイベントだけ捨てる。地図は止めない。
+  DSL を **JavaScript として実行しない**。構文木を限定された命令・型・プロパティの範囲で評価する。
+- **安全性**: 利用可能な値の型と読み書きできるプロパティを許可リストで管理し、任意のメソッドやプロトタイプへの
+  アクセスを許可しない。InfoBubble の Markdown も HTML・URL の扱いを検証し、CMS 等の信頼できない入力から
+  任意コードが実行されないようにする（HTML の許可範囲・サニタイズ方針は実装時に確定する）。
+- **実行時の誤り**（`null` のプロパティを読んだ等）はコンソールに出し、そのイベントの残りの処理を中断する。
+  地図は止めない。イベント内ですでに行われた変更をどう扱うか（部分適用・ロールバック等）は未決。
 
 ## スクリプトとの接点
 
@@ -184,7 +283,11 @@ Compose の content と同じ考え方。
 - コードブロックの言語名（`mapconductor` / `map` / `mc`）。
 - 座標に `GeoPoint(36.238, 137.969)` の書き方も許すか（Android と同じ見た目になるが、書き方が 2 つになる）。
 - 色に Android の名前（`Color.Red`）も許すか。
-- `content { … }` の中の Markdown の字下げの扱い（共通の字下げを取り除く規則）。
+- `content { … }` の中の Markdown の字下げ・終端の扱い（共通の字下げを除去し、本文内の波括弧やコードフェンスを区別する規則）。
+- InfoBubble の本文での Markdown 拡張、相対リンク・画像パス、HTML・URL のサニタイズ方針。
 - `else if` を入れるか。
 - 地図ビューの他のプロパティ（`mapDesignType`、UI 設定、カメラ制限など）を v1 にどこまで入れるか。
+- マーカーの `animation` / `onAnimateStart` / `onAnimateEnd` を v1 に残すか。情報伝達に必要な範囲を基準に判断する。
+- 初期カメラと再評価時の `cameraPosition` の適用規則。
+- イベントの実行時エラーが発生した場合、実行済みの変更をどう扱うか。
 - 一括の要素・拡張を v2 でどう書くか（例: `GeoJSONLayer { source = "./route.geojson" }`）。
