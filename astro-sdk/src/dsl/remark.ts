@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { MapDslError, type ChildStmt, type ElementNode, type Program } from './ast';
 import { DSL_LANG, DSL_SCRIPT_TYPE } from './constants';
 import { checkProgram, initVars, isInteractive, mapViewOf, renderChildren, renderMapView, type EvalContext } from './evaluate';
+import { HtmlBalancer, readTag } from './html';
 import { isAllowedUrl } from './markdown';
 import { parseMapDsl } from './parse';
 import type { MapViewDefinition } from './schema';
@@ -30,6 +31,8 @@ export interface MdNode {
   url?: string;
   alt?: string | null;
   children?: MdNode[];
+  title?: string | null;
+  data?: { hProperties?: Record<string, string> };
   position?: { start: { line: number; column: number } };
 }
 
@@ -69,26 +72,58 @@ function scriptJson(value: unknown): string {
 }
 
 /**
- * Markdown only: an HTML tag written in a bubble shows as written, and a link
- * or an image keeps its URL only if it is http(s), mailto or relative.
+ * A raw `<img>` with a relative `src`, as a Markdown image: the page's Markdown
+ * processing resolves it from the document (and optimizes it), as it does
+ * `![](./x.png)`. Its other attributes go with it as properties.
+ */
+function relativeImage(value: string): MdNode | null {
+  const trimmed = value.trim();
+  if (!/^<img\b/i.test(trimmed)) return null;
+  const tag = readTag(trimmed, 0);
+  if (!tag || tag.length !== trimmed.length) return null;
+  const src = tag.attributes.find(([n]) => n === 'src')?.[1];
+  if (!src || /^([a-zA-Z][a-zA-Z0-9+.-]*:|\/\/|\/|#)/.test(src)) return null;
+  const safe = new HtmlBalancer().sanitize(trimmed);
+  const props: Record<string, string> = {};
+  for (const m of safe.matchAll(/ ([a-z-]+)(?:="([^"]*)")?/g)) {
+    if (m[1] !== 'src') props[m[1]] = (m[2] ?? '').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  }
+  const { alt, title, ...rest } = props;
+  return { type: 'image', url: src, alt: alt ?? '', title: title ?? null, data: { hProperties: rest } };
+}
+
+/**
+ * A bubble's Markdown, with the HTML GitHub shows (`./html.ts`): other tags
+ * and attributes go, and a link or an image keeps its URL only if it is
+ * http(s), mailto or relative.
  */
 export function sanitizeMarkdown(nodes: MdNode[]): MdNode[] {
+  const balancer = new HtmlBalancer();
+  const out = sanitizeNodes(nodes, balancer);
+  const rest = balancer.finish();
+  if (rest) out.push(html(rest));
+  return out;
+}
+
+function sanitizeNodes(nodes: MdNode[], balancer: HtmlBalancer): MdNode[] {
   const out: MdNode[] = [];
   for (const node of nodes) {
     const { position: _position, ...plain } = node;
     if (plain.type === 'html') {
-      out.push({ type: 'text', value: plain.value ?? '' });
+      const image = relativeImage(plain.value ?? '');
+      if (image) out.push(image);
+      else out.push(html(balancer.sanitize(plain.value ?? '')));
       continue;
     }
     if ((plain.type === 'link' || plain.type === 'definition') && plain.url !== undefined && !isAllowedUrl(plain.url)) {
-      if (plain.children) out.push(...sanitizeMarkdown(plain.children));
+      if (plain.children) out.push(...sanitizeNodes(plain.children, balancer));
       continue;
     }
     if (plain.type === 'image' && plain.url !== undefined && !isAllowedUrl(plain.url)) {
       out.push({ type: 'text', value: plain.alt ?? '' });
       continue;
     }
-    if (plain.children) plain.children = sanitizeMarkdown(plain.children);
+    if (plain.children) plain.children = sanitizeNodes(plain.children, balancer);
     out.push(plain);
   }
   return out;

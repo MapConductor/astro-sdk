@@ -11,7 +11,9 @@ import {
   type EvalContext,
   type Value,
 } from '../src/dsl/evaluate';
+import { HtmlBalancer } from '../src/dsl/html';
 import { inlineMarkdownToHtml, isAllowedUrl } from '../src/dsl/markdown';
+import { sanitizeMarkdown } from '../src/dsl/remark';
 import { parseMapDsl } from '../src/dsl/parse';
 import type { MapViewDefinition } from '../src/dsl/schema';
 
@@ -235,4 +237,45 @@ test('Markdown rules: inline HTML shows as text, only safe URLs', () => {
   assert.equal(isAllowedUrl('https://a'), true);
   assert.equal(isAllowedUrl('JavaScript:alert(1)'), false);
   assert.equal(isAllowedUrl('data:text/html,x'), false);
+});
+
+test('bubble HTML: what GitHub shows, nothing else', () => {
+  const clean = (h: string) => {
+    const b = new HtmlBalancer();
+    return b.sanitize(h) + b.finish();
+  };
+  assert.equal(clean('<b>a</b><br><kbd>k</kbd><ruby>x<rt>y</rt></ruby>'), '<b>a</b><br><kbd>k</kbd><ruby>x<rt>y</rt></ruby>');
+  // Not on the list: the tags go, the text stays; script-like text goes too.
+  assert.equal(clean('<form><input value=1>t</form><script>alert(1)</script><style>p{}</style>'), 't');
+  // Attributes: style/class/id/on* go; name is prefixed.
+  assert.equal(
+    clean('<span style="color:red" class="c" id="i" onclick="x()" title="t">s</span>'),
+    '<span title="t">s</span>',
+  );
+  assert.equal(clean('<img name="querySelector" src="https://a/b.png">'), '<img name="user-content-querySelector" src="https://a/b.png">');
+  // URLs: http(s)/mailto/relative only, also when spelled to slip through.
+  assert.equal(clean('<a href="javascript:alert(1)">x</a>'), '<a>x</a>');
+  assert.equal(clean('<a href="java&#9;script:alert(1)">x</a>'), '<a>x</a>');
+  assert.equal(clean('<a href="mailto:a@b">x</a>'), '<a href="mailto:a@b">x</a>');
+  assert.equal(clean('<img src="data:image/png;base64,AA">'), '<img>');
+  assert.equal(clean('<source srcset="a.webp 1x, javascript:x 2x">'), '<source>');
+  // Quotes in a value cannot open a new attribute.
+  assert.equal(clean(`<a href='https://a/"onmouseover="x'>x</a>`), '<a href="https://a/&quot;onmouseover=&quot;x">x</a>');
+  // Balanced: a stray end tag goes, what is left open is closed.
+  assert.equal(clean('</div></mc-info-bubble><details><summary>s</summary>'), '<details><summary>s</summary></details>');
+  assert.equal(clean('<!-- c --><!DOCTYPE html>a < b'), 'a &lt; b');
+});
+
+test('bubble Markdown: balanced over the whole bubble; a relative <img> is a Markdown image', () => {
+  const out = sanitizeMarkdown([
+    { type: 'html', value: '<details>' },
+    { type: 'paragraph', children: [{ type: 'text', value: 't' }, { type: 'html', value: '</div>' }] },
+    { type: 'html', value: '<img src="./a.png" width="32" alt="A" onerror="x()">' },
+  ]);
+  assert.deepEqual(out, [
+    { type: 'html', value: '<details>' },
+    { type: 'paragraph', children: [{ type: 'text', value: 't' }, { type: 'html', value: '' }] },
+    { type: 'image', url: './a.png', alt: 'A', title: null, data: { hProperties: { width: '32' } } },
+    { type: 'html', value: '</details>' },
+  ]);
 });

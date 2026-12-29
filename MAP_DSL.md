@@ -180,10 +180,19 @@ MapLibreMapView {
 - 見出し、段落、強調、リスト、リンク、画像、コードなどの既存の Markdown 表現を利用できるようにする。
   表などの拡張記法は、親ドキュメントの Markdown 処理設定（Astro の `markdown` 設定、GFM など）がそのまま効く範囲で対応する。
   無理に独自対応はしない（2026-12-29 決定）。
-- **本文は Markdown だけを扱う**（2026-12-29 決定）。本文に書かれた HTML のタグは描画せず、文字としてそのまま表示する。
-  `class` や `style` も付けられない。HTML や CSS を扱い始めると「地図という文章」から外れるため。
+- **本文は Markdown で書く**（2026-12-29 決定）。HTML や CSS を扱い始めると「地図という文章」から外れるため。
   カスタムのリッチテキスト文法や、本文中の変数展開・JavaScript・MDX コンポーネントも入れない。
-- リンクと画像の URL は `http:` / `https:` / `mailto:` と相対パスだけを通す。`javascript:` などそれ以外は、リンクにせず文字として表示する。
+- **HTML は GitHub が README で表示するものだけ通す**（2026-12-30 決定。GitHub のサニタイズの許可リストに合わせる）。
+  - 通るタグ: `<br>` `<img>` `<picture>` `<source>` `<details>` `<summary>` `<kbd>` `<sup>` `<sub>` `<ins>` `<del>`
+    `<s>` `<mark>` `<small>` `<abbr>` `<ruby>` `<rt>` `<rp>` `<dl>` `<dt>` `<dd>` `<table>` 一式、`<div>` `<span>` `<p>`
+    見出し・リストなど（全部は `astro-sdk/src/dsl/html.ts` の `ALLOWED_ELEMENTS`）。
+  - それ以外のタグは消して中の文字を残す。`<script>` `<style>` `<iframe>` などは中身ごと消す。
+  - 属性も GitHub の許可リスト（`width` `height` `align` `alt` `title` …）。`style` `class` `id` `on…` は消える。
+    `name` には GitHub と同じく `user-content-` を付ける（`document` のプロパティを隠させないため）。
+  - タグは吹き出し全体で閉じ合わせる。余分な `</div>` は捨て、開いたままのものは最後に閉じるので、
+    吹き出しの外の要素を閉じることはできない。
+  - `<img>` の相対パスは Markdown の画像と同じくドキュメントの場所から解決し、最適化する（`width` などは引き継ぐ）。
+- リンクと画像の URL は `http:` / `https:` / `mailto:` と相対パスだけを通す（画像は `mailto:` も不可）。`javascript:` などそれ以外は、リンクにせず文字として表示する。HTML の `href` / `src` も同じ（属性だけ消える）。
 - 画像の相対パスは、地図を書いた Markdown ドキュメントのあるディレクトリから解決する（2026-12-29 決定）。本文は
   Astro の Markdown 処理にそのまま渡すので、本文の外の画像と同じ扱い（最適化を含む）になる。
 - 本文と吹き出しの装飾はサイトのテーマ、CSS、および SDK の既定値に委ねる。
@@ -279,8 +288,8 @@ Compose の content と同じ考え方。
   あるブロックは、構文木を属性で受け取った小さなインタプリタが、イベントのたびに評価し直す。
   DSL を **JavaScript として実行しない**。構文木を限定された命令・型・プロパティの範囲で評価する。
 - **安全性**: 利用可能な値の型と読み書きできるプロパティを許可リストで管理し、任意のメソッドやプロトタイプへの
-  アクセスを許可しない。InfoBubble の本文と帰属表示は Markdown だけを扱い、HTML のタグは文字として表示し、
-  URL は許可した種類だけを通す。CMS 等の信頼できない入力からも任意のコードは動かない。
+  アクセスを許可しない。InfoBubble の本文の HTML は GitHub の許可リストの分だけ、帰属表示は Markdown だけで
+  HTML のタグは文字として表示し、URL は許可した種類だけを通す。CMS 等の信頼できない入力からも任意のコードは動かない。
 - **実行時の誤り**（`null` のプロパティを読んだ等）はコンソールに出し、そのイベントの残りの処理を中断する。
   地図は止めない。誤りの前に行われた代入は取り消さず、そのあと 1 回だけ評価し直す（Kotlin でラムダの途中で例外が
   起きたときと同じ。取り消しの仕組みは持たない）。
@@ -309,7 +318,7 @@ MapLibreMapView {
   （そのズームと範囲が見えているときだけ出す）。
 - **表示は SDK に任せる。** 地図の隅の帰属表示（`MapAttributionOverlay` と同じもの）に、見えている分が自動で並ぶ。
   ベースマップ自身の帰属表示（スタイルが持つもの）も今まで通り出る。DSL では位置・色・大きさを変えられない。
-- **文字は Markdown の 1 行**（リンクと強調だけ）。吹き出しの本文と同じ規則で、HTML のタグは文字として表示する。
+- **文字は Markdown の 1 行**（リンクと強調だけ）。HTML のタグは文字として表示する（吹き出しと違い、許可リストも無い）。
   いまの Web の帰属表示は文字列を HTML として描いている（React の `MapAttributionOverlay` は
   `dangerouslySetInnerHTML`）。DSL から渡すときはビルド時に Markdown を安全な HTML に変えてから渡し、
   書かれた HTML をそのまま流さない。
@@ -334,15 +343,16 @@ MapLibreMapView {
 | `astro-for-maplibre/src/dsl.ts` | `MapLibreMapView` / `MapLibreMapView2D` と `MapLibreDesign.*` の定義。integration が自動で見つける |
 
 - **ビルド時**: 最初の状態の地図を、`.astro` コンポーネントと同じ `<mc-*>` 要素として出す。吹き出しの本文はページの
-  Markdown 処理（Sätteri）で解析してから HTML のタグを文字に変え、URL を絞って差し込む。画像はページの他の画像と
+  Markdown 処理（Sätteri）で解析してから HTML を許可リストで絞り（`html.ts`）、URL を絞って差し込む。画像はページの他の画像と
   同じく Astro が処理する（相対パスはドキュメントの場所から、最適化つき）。
 - **動きのある地図**: 構文木（吹き出しの本文は抜いたもの）と、すべての吹き出しの本文の `<template>` をページに置く。
   イベントで `var` が変わったら評価し直し、`<mc-*>` 要素を足す・消す・params を差し替える（要素の sync が state を
   更新する。差し替えのたびに版番号を変えるので、ブロックに書いた値が state を上書きする）。
 - **動きのない地図**: 構文木もインタプリタも出さない。読み込むのは要素と地図だけ。
-- 確認: `npm test --workspace @mapconductor/astro-sdk`（9 本）、`examples/basic/src/pages/dev/dsl.md` と
-  `scripts/smoke-dsl.mjs`（15 項目: マーカーを押すと吹き出し、地図を押すと消える、カメラは戻らない、HTML は文字、
-  危ないリンクは外れる、相対画像、帰属表示のリンク、動きのない地図に構文木が無い、console エラー 0）。
+- 確認: `npm test --workspace @mapconductor/astro-sdk`（11 本）、`examples/basic/src/pages/dev/dsl.md` と
+  `scripts/smoke-dsl.mjs`（17 項目: マーカーを押すと吹き出し、地図を押すと消える、カメラは戻らない、
+  許可した HTML は描かれ、それ以外のタグ・属性・URL は消え、余分な閉じタグは吹き出しの外に出ない、
+  危ないリンクは外れる、相対画像（Markdown と `<img>`）、帰属表示のリンク、動きのない地図に構文木が無い、console エラー 0）。
 
 ### 実装で分かったこと
 

@@ -31,10 +31,16 @@ const castle = () => page.evaluate(() => {
       marker: JSON.parse(bubble.getAttribute('params')).marker,
       visible: getComputedStyle(bubble).visibility,
       heading: bubble.querySelector('h2')?.textContent,
-      escaped: bubble.querySelector('p')?.textContent,
-      tags: bubble.querySelectorAll('b').length,
-      image: bubble.querySelector('img')?.getAttribute('src'),
-      links: [...bubble.querySelectorAll('a')].map((a) => a.textContent),
+      allowed: ['b', 'br', 'kbd', 'ruby', 'details', 'summary'].filter((t) => bubble.querySelector(t)),
+      // (not the bubble's own wrapper, nor the heading ids of the Markdown)
+      unsafe: [...bubble.querySelectorAll('.mc-info-bubble *:not(h1, h2, h3, h4, h5, h6)')].flatMap((e) => [...e.attributes].map((a) => a.name))
+        .filter((n) => n.startsWith('on') || n === 'style' || n === 'class' || n === 'id')
+        .concat(bubble.querySelector('script') ? ['script'] : [])
+        .concat([...bubble.querySelectorAll('a')].some((a) => /^javascript:/i.test(a.getAttribute('href') ?? '')) ? ['javascript:'] : []),
+      inside: bubble.querySelector('details')?.closest('mc-info-bubble') === bubble && !!bubble.querySelector('.mc-info-bubble a[href^="https"]'),
+      images: [...bubble.querySelectorAll('img')].map((i) => `${i.getAttribute('src')} ${i.width}`),
+      image: bubble.querySelector('img:last-of-type')?.getAttribute('src'),
+      links: [...bubble.querySelectorAll('a[href]')].map((a) => a.textContent),
     } : null,
   };
 });
@@ -58,8 +64,11 @@ const shown = await castle();
 const b = shown.bubble;
 ok('the click shows the bubble on the marker', b?.marker === 'castle' && b.visible === 'visible', b);
 ok('the bubble is the Markdown', b?.heading === '松本城' && b.links.join() === '公式サイト', b);
-ok('HTML in the Markdown shows as text', b?.tags === 0 && b?.escaped.includes('<b>これは文字</b>'), b);
-ok('a relative image is resolved from the document (and optimized)', /^\/_astro\/duck\..+\.webp$/.test(b?.image ?? ''), b?.image);
+ok('HTML GitHub shows is drawn', b?.allowed.length === 6, b?.allowed);
+ok('other HTML, attributes and URLs are dropped', b?.unsafe.length === 0, b?.unsafe);
+ok('stray end tags do not leave the bubble', b?.inside === true, b);
+ok('relative images (Markdown and <img>) are resolved from the document (and optimized)',
+  b?.images.length === 2 && b.images.every((i) => /^\/_astro\/duck\..+\.webp /.test(i)) && b.images.map((i) => i.split(' ')[1]).join() === '32,128', b?.images);
 await page.screenshot({ path: `${out}/dsl-bubble.png`, clip: { x: 0, y: 0, width: 1000, height: 700 } });
 
 // Clicking the map elsewhere: onMapClick { selectedMarker = null }.

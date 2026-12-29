@@ -37,7 +37,18 @@ MapLibreMapView {
             content {
                 ## 松本城
 
-                天守は**国宝**に指定されています。<b>これは文字</b>
+                天守は**国宝**に指定されています。<b>HTML の太字</b><br><kbd>Esc</kbd> で閉じる（は嘘）。
+                <ruby>松本<rt>まつもと</rt></ruby>城 <span style="color:red" onclick="alert(1)">赤くならない</span>
+                <script>alert(1)</script><a href="javascript:alert(1)">危ないタグのリンク</a></div></mc-info-bubble>
+
+                <img src="./dsl-assets/duck.png" width="32" alt="小さいカモ" onerror="alert(1)">
+
+                <details>
+                <summary>もっと見る</summary>
+
+                **1594 年**ごろの築城とされます。
+
+                </details>
 
                 ![カモ](./dsl-assets/duck.png)
 
