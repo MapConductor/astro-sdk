@@ -8,6 +8,10 @@ order: 3
 `@mapconductor/astro-kml` を入れると、`KMLLayer` が使えます。書き方は `GeoJSONLayer` と同じです。
 色や線の太さは KML ファイルの `<Style>` に書かれたものが使われます。押すと、押した地物の名前を読みます。
 
+```sh
+npm install @mapconductor/astro-kml
+```
+
 ```mapconductor
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.685, 139.76), zoom = 13)

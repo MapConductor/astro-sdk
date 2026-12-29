@@ -8,6 +8,10 @@ order: 6
 `@mapconductor/astro-marker-clustering` を入れると、`MarkerClusterGroup` が使えます。
 中に書いた `Marker` が、画面の上で近いものどうしまとめられます。まとまりを押すとズームします。
 
+```sh
+npm install @mapconductor/astro-marker-clustering
+```
+
 ```mapconductor
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 13)

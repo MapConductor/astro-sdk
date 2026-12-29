@@ -8,6 +8,29 @@ order: 1
 MapConductor for Astro では、Markdown の中に ```` ```mapconductor ```` のコードブロックを書くと、そこが地図になります。
 書き方は Android（Jetpack Compose）の MapConductor と同じ名前を使います。JavaScript を書く必要はありません。
 
+## 0. 準備
+
+Astro のプロジェクトに、MapConductor の本体（`@mapconductor/astro-sdk`）と地図のプロバイダ（MapLibre なら
+`@mapconductor/astro-for-maplibre` と、それが使う `maplibre-gl`）を入れます。
+
+```sh
+npm install @mapconductor/astro-sdk @mapconductor/astro-for-maplibre maplibre-gl
+```
+
+`astro.config.mjs` に integration を 1 行足します。これで ```` ```mapconductor ```` のコードブロックが地図になります。
+入れたプロバイダや拡張パッケージは自動で見つかるので、ほかに書き足すものはありません。
+
+```js
+import { defineConfig } from 'astro/config';
+import mapconductor from '@mapconductor/astro-sdk/integration';
+
+export default defineConfig({
+  integrations: [mapconductor()],
+});
+```
+
+GeoJSON やクラスタリングなどの拡張は、使うときに `@mapconductor/astro-geojson` のように足します（各サンプルのページに書いてあります）。
+
 ## 1. 地図を置く
 
 地図ビューの名前（`MapLibreMapView`）を書き、最初のカメラ位置とデザインを決めます。座標は `(緯度, 経度)` です。

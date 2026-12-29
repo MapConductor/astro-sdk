@@ -9,6 +9,10 @@ order: 4
 `url` には PMTiles のファイル（`http(s)://` の URL か、このドキュメントからの相対パス）を書きます。
 タイルサーバーを用意しなくても、ファイルを置くだけで地図に重ねられます。
 
+```sh
+npm install @mapconductor/astro-pmtiles
+```
+
 ```mapconductor
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (36.5785, -118.2923), zoom = 13)

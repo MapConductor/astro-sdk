@@ -8,6 +8,10 @@ order: 5
 `@mapconductor/astro-heatmap` を入れると、`HeatmapOverlay` が使えます。中に `HeatmapPoint` を並べます。
 `weight` を書くと、その点の重みになります（既定は 1）。
 
+```sh
+npm install @mapconductor/astro-heatmap
+```
+
 ```mapconductor
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 13)

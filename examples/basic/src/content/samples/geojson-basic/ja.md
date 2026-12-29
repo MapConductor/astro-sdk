@@ -9,6 +9,10 @@ order: 1
 `source` に GeoJSON ファイルを書きます。相対パスは、このドキュメントのある場所から解決されます。
 ここでは、ドバイの穴が 2 つあるポリゴン（`./dubai.geojson`）を描きます。
 
+```sh
+npm install @mapconductor/astro-geojson
+```
+
 ```mapconductor
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (25.255377, 55.3089185), zoom = 13)
