@@ -8,7 +8,7 @@ order: 1
 `animation` に `MarkerAnimation.Drop` か `MarkerAnimation.Bounce` を書くと、地図に出たときに動きます。
 イベントの中でマーカーの `animation` に代入すると、もう一度動きます（Android の `markerState.animate(...)` にあたります）。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 15)
 

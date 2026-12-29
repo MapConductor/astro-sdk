@@ -8,7 +8,7 @@ order: 2
 同じ 3 点を結ぶ三角形を、辺が直線のもの（青）と測地線のもの（橙、`geodesic = true`）の 2 つ重ねます。
 押すと、押した場所に吹き出しを出します。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (50.0, -20.0), zoom = 2)
 

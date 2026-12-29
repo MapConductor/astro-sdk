@@ -8,7 +8,7 @@ order: 1
 羽田 → サンフランシスコ → ホノルルを、測地線（`geodesic = true`、赤）と直線（青）で結びます。
 線の `onClick` は Android の `PolylineEvent` を渡します。`event.clicked` が押した場所、`event.state` が押された線です。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.5489, 139.7841), zoom = 4)
 

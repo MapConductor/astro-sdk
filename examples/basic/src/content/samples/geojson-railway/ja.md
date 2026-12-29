@@ -9,7 +9,7 @@ order: 2
 `GeoJSONLayer` の `onClick` は、Android の `GeoJSONLayerState.onClick` と同じく、押された地物（`feature`）と押した場所（`position`）を渡します。
 地物の属性は `feature.properties.line` のように読めます。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.6850, 139.7550), zoom = 12)
     mapDesign = MapLibreDesign.MapTilerBasicJa

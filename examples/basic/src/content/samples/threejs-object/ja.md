@@ -11,7 +11,7 @@ DSL で書けないものは、ページのスクリプトと組み合わせま�
 ここでは地図を DSL で書き、回転する立体（[three.js](https://threejs.org/)）をスクリプトで東京駅の座標に重ねます。
 地図を動かしたりズームしたりしても、立体は東京駅に付いてきます。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     id = "threejs-map"
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 16, tilt = 45)

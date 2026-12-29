@@ -8,7 +8,7 @@ order: 3
 サンフランシスコの 3 か所に、それぞれの吹き出しを付けます。最初は全部開いています。
 吹き出しごとに `var` を 1 つ持ち、`if` で出し分けます。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (37.7955, -122.4300), zoom = 12)
 

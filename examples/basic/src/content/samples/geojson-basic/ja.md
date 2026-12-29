@@ -13,7 +13,7 @@ order: 1
 npm install @mapconductor/astro-geojson
 ```
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (25.255377, 55.3089185), zoom = 13)
 

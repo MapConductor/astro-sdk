@@ -12,7 +12,7 @@ order: 3
 npm install @mapconductor/astro-kml
 ```
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.685, 139.76), zoom = 13)
     mapDesign = MapLibreDesign.OsmBrightJa

@@ -8,7 +8,7 @@ order: 1
 `RasterLayer` の `source` に、タイルの URL のひな形（`{z}/{x}/{y}`）を書きます。
 `attributionRules` に書いた出典は、地図の右下の帰属表示に並びます。文字は 1 行の Markdown で、リンクが使えます。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.3606, 138.7274), zoom = 11)
 

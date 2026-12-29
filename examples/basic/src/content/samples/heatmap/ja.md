@@ -12,7 +12,7 @@ order: 5
 npm install @mapconductor/astro-heatmap
 ```
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 13)
     mapDesign = MapLibreDesign.MapTilerTonerJa

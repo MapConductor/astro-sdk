@@ -9,7 +9,7 @@ order: 2
 横は `left` / `center` / `right`、縦は `top` / `center` / `bottom` です。
 信州大学（松本）の周りに 9 通りを並べました。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (36.2526, 137.9828), zoom = 14)
     mapDesign = MapLibreDesign.OsmBrightJa

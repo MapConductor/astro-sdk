@@ -8,7 +8,7 @@ order: 2
 `GroundImage` は、画像を地図の上の長方形（`bounds`）に貼ります。`imageUrl` の相対パスは、このドキュメントのある場所から解決されます。
 エスワティニ大学の空中写真を貼り、その枠を線で囲みました。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (-26.4792, 31.3062), zoom = 15)
 

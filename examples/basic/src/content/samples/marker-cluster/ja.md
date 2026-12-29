@@ -12,7 +12,7 @@ order: 6
 npm install @mapconductor/astro-marker-clustering
 ```
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 13)
     mapDesign = MapLibreDesign.OsmBrightJa

@@ -28,6 +28,7 @@ export interface MdNode {
   type: string;
   value?: string;
   lang?: string | null;
+  meta?: string | null;
   url?: string;
   alt?: string | null;
   children?: MdNode[];
@@ -178,7 +179,7 @@ function located(e: unknown, fenceLine: number, path: string | undefined): Error
 /** One ```mapconductor block -> the nodes that replace it. */
 export function buildMap(
   source: string,
-  where: { path: string | undefined; fenceLine: number; index: number },
+  where: { path: string | undefined; fenceLine: number; index: number; meta?: string | null },
   options: MapConductorPluginOptions,
   markdown: MarkdownParser,
 ): MdNode[] {
@@ -270,7 +271,19 @@ export function buildMap(
     out.push(html(`<script type="${DSL_SCRIPT_TYPE}" data-mc-dsl-for="${attr(mapId)}">${scriptJson(payload)}</script>`));
   }
   out.push(html('</div>'));
+  if (showsCode(where.meta)) out.push(codeOf(source));
   return out;
+}
+
+/** ```mapconductor show-code: the block is also shown as code, below its map. */
+const showsCode = (meta: string | null | undefined) => (meta ?? '').split(/\s+/).includes('show-code');
+
+/** The block as it is written in Markdown, as a code block of the page (highlighted as the page's code). */
+function codeOf(source: string): MdNode {
+  const body = source.replace(/\n+$/, '');
+  const longest = Math.max(2, ...(body.match(/`{3,}/g) ?? []).map((f) => f.length));
+  const fence = '`'.repeat(longest + 1);
+  return { type: 'code', lang: 'markdown', meta: null, value: `${fence}${DSL_LANG}\n${body}\n${fence}` };
 }
 
 // ------------------------------------------------------------------ Sätteri
@@ -296,7 +309,8 @@ export function satteriMapConductor(options: MapConductorPluginOptions, markdown
       const index = (ctx.data[INDEX_KEY] as number | undefined) ?? 0;
       ctx.data[INDEX_KEY] = index + 1;
       const path = ctx.fileURL ? fileURLToPath(ctx.fileURL) : undefined;
-      ctx.replaceNode(node, buildMap(node.value ?? '', { path, fenceLine: node.position?.start.line ?? 0, index }, options, markdown));
+      const where = { path, fenceLine: node.position?.start.line ?? 0, index, meta: node.meta };
+      ctx.replaceNode(node, buildMap(node.value ?? '', where, options, markdown));
     },
   };
 }
@@ -320,7 +334,7 @@ export function remarkMapConductor(this: RemarkProcessor, options: MapConductorP
       for (let i = 0; i < kids.length; i++) {
         const node = kids[i];
         if (node.type === 'code' && node.lang === DSL_LANG) {
-          const where = { path: file.path, fenceLine: node.position?.start.line ?? 0, index: index++ };
+          const where = { path: file.path, fenceLine: node.position?.start.line ?? 0, index: index++, meta: node.meta };
           const replacement = buildMap(node.value ?? '', where, options, markdown);
           kids.splice(i, 1, ...replacement);
           i += replacement.length - 1;

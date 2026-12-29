@@ -13,7 +13,7 @@ order: 4
 npm install @mapconductor/astro-pmtiles
 ```
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (36.5785, -118.2923), zoom = 13)
 

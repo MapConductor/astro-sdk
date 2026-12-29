@@ -52,6 +52,11 @@ for (const id of PAGES) {
   const { page, errors } = await open(`/ja/${id}/`);
   const maps = await page.evaluate(() => [...document.querySelectorAll('.mapconductor-map > [data-mc-map]')].map((m) => !!m.controller));
   ok(`${id}: maps load`, maps.length > 0 && maps.every(Boolean), maps);
+  const code = await page.evaluate(() => [...document.querySelectorAll('.mapconductor-map')].map((m) => {
+    const pre = m.nextElementSibling;
+    return pre?.localName === 'pre' && /^`{3,}mapconductor\n/.test(pre.textContent) && !pre.textContent.includes('show-code');
+  }));
+  ok(`${id}: each map shows its code below it`, code.length > 0 && code.every(Boolean), code);
   await page.screenshot({ path: `${out}/sample-${id}.png`, fullPage: false });
   ok(`${id}: no console errors`, errors.length === 0, errors);
   await page.close();

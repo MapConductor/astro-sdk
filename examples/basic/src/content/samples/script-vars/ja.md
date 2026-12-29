@@ -10,7 +10,7 @@ order: 2
 
 ここではスクリプトが 0.2 秒ごとに `busAt` を書き、バスを一周させます。バスを押すと `running` が切り替わり、止まります。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     id = "bus-map"
     cameraPosition = MapCameraPosition(position = (35.6735, 139.7713), zoom = 14)

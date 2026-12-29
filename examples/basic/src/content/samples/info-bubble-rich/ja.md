@@ -8,7 +8,7 @@ order: 2
 吹き出しの `content { … }` の中は Markdown です。見出し、強調、リスト、リンク、画像が使えます。
 画像の相対パスは、このドキュメントのある場所から解決され、ページの他の画像と同じように最適化されます。
 
-```mapconductor
+```mapconductor show-code
 MapLibreMapView {
     cameraPosition = MapCameraPosition(position = (37.7934, -122.4862), zoom = 13)
 

@@ -424,3 +424,20 @@ test('shape clicks hand an event (Android PolylineEvent): event.clicked, event.s
   assert.deepEqual(ctx.vars.get('at'), { k: 'geo', lat: 0.5, lng: 0.5 });
   assert.equal(ctx.vars.get('line'), 'p');
 });
+
+test('show-code: the block is also shown as code below its map (without the option)', () => {
+  const source = 'MapLibreMapView {\n    Marker { position = (35, 139) }\n}\n';
+  const plain = buildMap(source, { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, () => []);
+  assert.ok(!plain.some((n) => n.type === 'code'));
+  const shown = buildMap(source, { path: undefined, fenceLine: 0, index: 0, meta: 'show-code' }, { mapViews }, () => []);
+  assert.deepEqual(shown.at(-1), {
+    type: 'code',
+    lang: 'markdown',
+    meta: null,
+    value: '```mapconductor\nMapLibreMapView {\n    Marker { position = (35, 139) }\n}\n```',
+  });
+  // A block with a code block in a bubble is shown inside a longer fence.
+  const nested = 'MapLibreMapView {\n    InfoBubble {\n        position = (0, 0)\n        content {\n            ```\n            x\n            ```\n        }\n    }\n}';
+  const value = buildMap(nested, { path: undefined, fenceLine: 0, index: 0, meta: 'show-code' }, { mapViews }, (t) => [{ type: 'text', value: t }]).at(-1)!.value!;
+  assert.ok(value.startsWith('````mapconductor\n') && value.endsWith('\n````'), value);
+});
