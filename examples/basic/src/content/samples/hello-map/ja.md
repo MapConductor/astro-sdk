@@ -11,10 +11,10 @@ MapConductor for Astro では、Markdown の中に ```` ```mapconductor ```` の
 ## 0. 準備
 
 Astro のプロジェクトに、MapConductor の本体（`@mapconductor/astro-sdk`）と地図のプロバイダ（MapLibre なら
-`@mapconductor/astro-for-maplibre` と、それが使う `maplibre-gl`）を入れます。
+`@mapconductor/astro-for-maplibre`）を入れます。地図のライブラリ（`maplibre-gl`）はプロバイダと一緒に入ります。
 
 ```sh
-npm install @mapconductor/astro-sdk @mapconductor/astro-for-maplibre maplibre-gl
+npm install @mapconductor/astro-sdk @mapconductor/astro-for-maplibre
 ```
 
 `astro.config.mjs` に integration を 1 行足します。これで ```` ```mapconductor ```` のコードブロックが地図になります。
