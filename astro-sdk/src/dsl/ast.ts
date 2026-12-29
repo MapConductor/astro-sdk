@@ -41,7 +41,8 @@ export interface Prop {
 export interface Event {
   t: 'event';
   name: string;
-  param: string | null;
+  /** `{ a -> … }` / `{ a, b -> … }`: what the event hands over, in order. */
+  params: string[];
   body: HandlerStmt[];
   pos: Pos;
 }

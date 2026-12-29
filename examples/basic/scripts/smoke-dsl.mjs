@@ -141,6 +141,41 @@ const g2 = await layer();
 ok('extension: a var change replaces the element (it reads its params once)', g2.opacity === 0.3 && g2.features === 1, g2);
 await page.screenshot({ path: `${out}/dsl-geojson-faded.png`, clip: { x: 0, y: 0, width: 1000, height: 700 } });
 
+// GeoJSONLayer { onClick { feature, position -> … } }: the interpreter hit-tests map clicks.
+const geoAt = (lat, lng) => page.evaluate(([lat, lng]) => {
+  const map = document.getElementById('geojson-map');
+  const p = map.controller.holder.toScreenOffset({ latitude: lat, longitude: lng, altitude: 0 });
+  const r = map.getBoundingClientRect();
+  return { x: r.left + p.x, y: r.top + p.y };
+}, [lat, lng]);
+const clicked = () => page.evaluate(() => {
+  const map = document.getElementById('geojson-map');
+  const bubble = map.querySelector('mc-info-bubble');
+  return {
+    bubble: bubble ? { visible: getComputedStyle(bubble).visibility, text: bubble.textContent.trim().slice(0, 20), position: JSON.parse(bubble.getAttribute('params')).position } : null,
+    circle: !!map.querySelector('mc-circle'),
+  };
+});
+const inside = await geoAt(25.249, 55.304);
+await page.mouse.click(inside.x, inside.y);
+await page.waitForTimeout(1000);
+const hit = await clicked();
+ok('feature onClick: a click on the polygon shows the bubble where it was clicked',
+  hit.bubble?.visible === 'visible' && hit.bubble.text.startsWith('GeoJSON のポリゴン') && Math.abs(hit.bubble.position.latitude - 25.249) < 0.001, hit);
+ok('feature onClick: feature.properties.name is read', hit.circle === true, hit);
+await page.screenshot({ path: `${out}/dsl-geojson-click.png`, clip: { x: 0, y: 0, width: 1000, height: 700 } });
+// (The bubble stands above the clicked point, over the hole: close it first.)
+const outside = await geoAt(25.275, 55.33);
+await page.mouse.click(outside.x, outside.y);
+await page.waitForTimeout(1000);
+const off = await clicked();
+const hole = await geoAt(25.2535, 55.3012);
+await page.mouse.click(hole.x, hole.y);
+await page.waitForTimeout(1000);
+const inHole = await clicked();
+ok('feature onClick: a click in a hole is not a click on the polygon', inHole.bubble === null && inHole.circle === false, inHole);
+ok('feature onClick: a click off the polygon is a map click (the bubble goes)', off.bubble === null && off.circle === false, off);
+
 ok('no console errors', errors.length === 0, errors);
 console.log(JSON.stringify(res, null, 2));
 await browser.close();

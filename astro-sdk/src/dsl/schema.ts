@@ -34,8 +34,15 @@ export type ValueType =
    */
   | 'asset';
 
-/** What an event hands its handler. */
-export type EventArg = 'state' | 'point' | 'camera' | 'none';
+/**
+ * What an event hands its handler. `feature`: a feature of a data layer and
+ * where it was clicked (Android's `onClick: (feature, position) -> Unit` of
+ * GeoJSONLayerState / KMLLayerState).
+ */
+export type EventArg = 'state' | 'point' | 'camera' | 'none' | 'feature';
+
+/** How many parameters a handler of each kind may name. */
+export const EVENT_PARAMS: Record<EventArg, number> = { state: 1, point: 1, camera: 1, none: 0, feature: 2 };
 
 export interface ElementDef {
   /** The custom element the build writes. */

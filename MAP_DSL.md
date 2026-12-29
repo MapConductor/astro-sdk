@@ -353,7 +353,15 @@ GeoJSONLayer {
     無いファイルはビルドが行番号つきで止まる。`http(s)://` と `/` で始まるパスはそのまま。
 - params を一度だけ読む要素（拡張のレイヤーの多く）は定義に `liveParams: false` と書く。`var` で値が変わると、
   インタプリタは params を差し替えるのでなく要素を作り直す。
-- まだ: 子要素を持つ要素（`MarkerClusterGroup { Marker { … } }`）、拡張のイベント（GeoJSON の `onClick` など）。
+- **データレイヤーの `onClick`**（2026-12-30）: Android の `GeoJSONLayerState.onClick: (feature, position) -> Unit`
+  と同じく引数は 2 つ（`onClick { feature, position -> … }`。Kotlin のラムダと同じく `a, b ->`）。
+  - Android ではページが `onMapClick` から `layerState.processClick(...)` を呼び、どの地物にも当たらなかったときだけ
+    地図のクリックとして扱う。DSL ではインタプリタがこれを代わりにする: 地図が押されたら上のレイヤーから順に
+    当たり判定（10 px、サンプルと同じ）をし、当たればそのレイヤーの `onClick`、どれにも当たらなければ `onMapClick`。
+  - 読めるのは `feature.id` と `feature.properties.<名前>`（文字・数・真偽値の属性）。Kotlin では
+    `feature.properties["name"]` だが、DSL に添字の構文は無いので `.` で読む。
+  - 要素の側は `processMapClick(point): boolean` を持ち、定義のイベントの型を `feature` にする。
+- まだ: 子要素を持つ要素（`MarkerClusterGroup { Marker { … } }`）。
 
 ## スクリプトとの接点
 
@@ -381,11 +389,12 @@ GeoJSONLayer {
   イベントで `var` が変わったら評価し直し、`<mc-*>` 要素を足す・消す・params を差し替える（要素の sync が state を
   更新する。差し替えのたびに版番号を変えるので、ブロックに書いた値が state を上書きする）。
 - **動きのない地図**: 構文木もインタプリタも出さない。読み込むのは要素と地図だけ。
-- 確認: `npm test --workspace @mapconductor/astro-sdk`（12 本）、`examples/basic/src/pages/dev/dsl.md`・`dsl-geojson.md` と
-  `scripts/smoke-dsl.mjs`（20 項目: マーカーを押すと吹き出し、地図を押すと消える、カメラは戻らない、
+- 確認: `npm test --workspace @mapconductor/astro-sdk`（13 本）、`examples/basic/src/pages/dev/dsl.md`・`dsl-geojson.md` と
+  `scripts/smoke-dsl.mjs`（24 項目: マーカーを押すと吹き出し、地図を押すと消える、カメラは戻らない、
   許可した HTML は描かれ、それ以外のタグ・属性・URL は消え、余分な閉じタグは吹き出しの外に出ない、
   危ないリンクは外れる、相対画像（Markdown と `<img>`）、帰属表示のリンク、動きのない地図に構文木が無い、GeoJSON のファイルが配られて描かれる、色が 0xAARRGGBB、
-  `var` の変更で拡張の要素が作り直される、console エラー 0）。
+  `var` の変更で拡張の要素が作り直される、ポリゴンを押すとその位置に吹き出し・`feature.properties` が読める・
+  穴と外はポリゴンのクリックにならない、console エラー 0）。
 
 ### 実装で分かったこと
 

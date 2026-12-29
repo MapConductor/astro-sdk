@@ -19,11 +19,13 @@ import {
   COLORS,
   ELEMENTS,
   ENUMS,
+  EVENT_PARAMS,
   MAP_VIEW_EVENTS,
   MAP_VIEW_PARAM_NAME,
   MAP_VIEW_PROPS,
   closest,
   type ElementDef,
+  type EventArg,
   type MapViewDefinition,
   type ValueType,
 } from './schema';
@@ -174,8 +176,9 @@ function readProp(value: Value, prop: string, scope: Scope, pos: Pos): Value {
     if (prop === 'longitude') return value.lng;
     if (prop === 'altitude') return value.alt ?? 0;
   } else if (isK(value, 'obj')) {
+    // A constructed value has its constructor's arguments; one an event handed over (a feature), its own fields.
     const def = CTORS[value.name];
-    if (def && prop in def.args) return value.args[prop] ?? null;
+    if (def ? prop in def.args : prop in value.args) return value.args[prop] ?? null;
   } else if (isK(value, 'state')) {
     const def = elementsOf(scope.ctx)[value.kind];
     if (prop === 'id') return value.id;
@@ -452,9 +455,10 @@ function renderElement(node: ElementNode, scope: Scope): Rendered | null {
  * Kotlin lambda); `changed` says whether a var changed, so the caller
  * evaluates the map again once.
  */
-export function runHandler(event: Event, arg: Value | undefined, ctx: EvalContext): { changed: boolean; error: unknown } {
+export function runHandler(event: Event, arg: Value | Value[] | undefined, ctx: EvalContext): { changed: boolean; error: unknown } {
   const locals = new Map<string, Value>();
-  if (event.param) locals.set(event.param, arg ?? null);
+  const args = Array.isArray(arg) ? arg : [arg ?? null];
+  event.params.forEach((name, i) => locals.set(name, args[i] ?? null));
   const scope: Scope = { ctx, locals };
   let changed = false;
   const exec = (stmts: HandlerStmt[]) => {
@@ -580,9 +584,13 @@ function checkBlock(
     if (arg === undefined) {
       throw new MapDslError(`${node.name} has no event "${event.name}"${hint(event.name, Object.keys(events))}`, event.pos);
     }
-    if (arg === 'none' && event.param) throw new MapDslError(`${event.name} hands nothing over: write ${event.name} { … }`, event.pos);
-    const locals = new Set(event.param ? [event.param] : []);
-    checkHandler(event.body, varNames, locals, arg === 'state' ? kind : null, event.param, ctx);
+    const max = EVENT_PARAMS[arg as EventArg];
+    if (event.params.length > max) {
+      const form = arg === 'none' ? `${event.name} { … }` : arg === 'feature' ? `${event.name} { feature, position -> … }` : `${event.name} { x -> … }`;
+      throw new MapDslError(`${event.name} hands over ${max === 0 ? 'nothing' : max === 1 ? 'one value' : `${max} values`}: write ${form}`, event.pos);
+    }
+    const locals = new Set(event.params);
+    checkHandler(event.body, varNames, locals, arg === 'state' ? kind : null, event.params[0] ?? null, ctx);
   }
 }
 

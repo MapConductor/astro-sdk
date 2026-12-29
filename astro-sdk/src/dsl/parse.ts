@@ -288,14 +288,22 @@ class Parser {
   }
 
   private event(name: Token): Event {
-    let param: string | null = null;
+    const params: string[] = [];
     this.skipNlInline();
-    if (this.peek().kind === 'ident' && this.is('->', 1)) {
-      param = this.take().text;
-      this.take();
+    // `a ->` or `a, b ->` (a lambda's parameters, as in Kotlin).
+    let n = 0;
+    while (this.peek(n).kind === 'ident' && (this.is(',', n + 1) || this.is('->', n + 1))) {
+      if (this.is('->', n + 1)) {
+        for (let i = 0; i <= n; i += 2) params.push(this.peek(i).text);
+        for (let i = 0; i <= n + 1; i++) this.take();
+        break;
+      }
+      n += 2;
     }
     const body = this.handlerBlockBody();
-    return { t: 'event', name: name.text, param, body, pos: name.pos };
+    const twice = params.find((p, i) => params.indexOf(p) !== i);
+    if (twice) throw new MapDslError(`${name.text} has two parameters named "${twice}"`, name.pos);
+    return { t: 'event', name: name.text, params, body, pos: name.pos };
   }
 
   /** Newlines right after `{` (before an event's parameter). */

@@ -39,6 +39,27 @@ function cameraValue(c: MapCameraPosition): Value {
   };
 }
 
+/**
+ * A feature a data layer's onClick hands over (GeoJSON, KML): `feature.id` and
+ * `feature.properties.<name>` (its text, number and true/false properties).
+ */
+function featureValue(feature: { id?: string | null; properties?: Record<string, unknown> } | null): Value {
+  if (!feature) return null;
+  const properties: Record<string, Value> = {};
+  for (const [name, v] of Object.entries(feature.properties ?? {})) {
+    if (v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) properties[name] = v;
+  }
+  return { k: 'obj', name: 'Feature', args: { id: feature.id ?? null, properties: { k: 'obj', name: 'Feature.properties', args: properties } } };
+}
+
+/**
+ * An element whose features are hit-tested on a map click (a data layer: its
+ * state's `processClick`). True when a feature took the click.
+ */
+interface MapClickTarget extends HTMLElement {
+  processMapClick(point: GeoPoint): boolean;
+}
+
 /** A property of a state, as a DSL value. */
 function fromJs(js: unknown, type: ValueType): Value {
   if (js === null || js === undefined) return null;
@@ -89,6 +110,8 @@ class MapScript {
   private revision = 0;
   /** The params last given to an element that reads them once (liveParams: false). */
   private readonly given = new WeakMap<HTMLElement, string>();
+  /** Elements with a feature onClick, hit-tested on a map click. */
+  private readonly hitTargets = new WeakSet<HTMLElement>();
 
   constructor(map: HTMLElement, mapId: string, program: Program, extensions: Record<string, ElementDef> = {}) {
     this.map = map;
@@ -107,6 +130,17 @@ class MapScript {
       (map as unknown as Json)[event.name] = (js: unknown) =>
         this.fire(event, arg === 'point' ? geoValue(js as GeoPoint) : arg === 'camera' ? cameraValue(js as MapCameraPosition) : undefined);
     }
+    // A data layer's onClick: on Android the page calls layerState.processClick from
+    // onMapClick and handles the map click only when no feature took it. Here the
+    // interpreter does that, topmost layer first.
+    const onMapClick = (map as unknown as Json).onMapClick as ((p: GeoPoint) => void) | undefined;
+    (map as unknown as Json).onMapClick = (point: GeoPoint) => {
+      const layers = [...this.map.querySelectorAll<HTMLElement>(':scope > [data-mc-dsl-key]')].reverse();
+      for (const el of layers) {
+        if (this.hitTargets.has(el) && (el as MapClickTarget).processMapClick(point)) return;
+      }
+      onMapClick?.(point);
+    };
     this.render();
   }
 
@@ -114,7 +148,7 @@ class MapScript {
     return this.ctx.vars;
   }
 
-  fire(event: Event, arg: Value | undefined): void {
+  fire(event: Event, arg: Value | Value[] | undefined): void {
     const { changed, error } = runHandler(event, arg, this.ctx);
     if (error) console.error(`MapConductor: ${event.name} of ${this.map.id}:`, error instanceof Error ? error.message : error);
     if (changed) this.render();
@@ -180,7 +214,15 @@ class MapScript {
     if (!item.events.length) return;
     const state = (el as unknown as { state?: Json }).state;
     if (!state) return;
+    const defs = this.ctx.elements?.[item.name]?.events ?? {};
     for (const event of item.events) {
+      if (defs[event.name] === 'feature') {
+        state[event.name] = (feature: Parameters<typeof featureValue>[0], position: GeoPoint) =>
+          this.fire(event, [featureValue(feature), geoValue(position)]);
+        if (typeof (el as Partial<MapClickTarget>).processMapClick === 'function') this.hitTargets.add(el);
+        else console.error(`MapConductor: <${item.tag}> cannot hit-test a map click for ${event.name}`);
+        continue;
+      }
       state[event.name] = (s: { id: string }) => this.fire(event, { k: 'state', kind: item.name, id: s.id, ref: s });
     }
   }

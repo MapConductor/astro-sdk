@@ -1,5 +1,6 @@
 import {
   LocalTileServer,
+  type GeoPointInterface,
   OverlayCollector,
   TileScheme,
   TileServerRegistry,
@@ -111,6 +112,16 @@ export class GeoJSONLayerElement extends MapLayerElement<GeoJSONLayerParams> {
   set features(next: GeoJSONFeatureData[]) {
     this.featureData = next;
     this.refresh();
+  }
+
+  /**
+   * Hit-tests a map click against the features (`state.processClick`, 10 px
+   * as the samples use). True, and the state's onClick has run, when one was hit.
+   * What a ```mapconductor block's `onClick { feature, position -> … }` uses.
+   */
+  processMapClick(point: GeoPointInterface): boolean {
+    const zoom = this.mapState?.cameraPosition.zoom;
+    return this.state.processClick(point, zoom === undefined ? undefined : 10, zoom);
   }
 
   private loadSource(url: string): void {

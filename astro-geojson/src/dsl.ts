@@ -35,7 +35,8 @@ export default {
         maxZoom: 'int',
       },
       required: [['source']],
-      events: {},
+      // GeoJSONLayerState's onClick: the interpreter hit-tests map clicks (processMapClick).
+      events: { onClick: 'feature' },
       // The element reads its params once: a change replaces it.
       liveParams: false,
     },

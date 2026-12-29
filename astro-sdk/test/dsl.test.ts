@@ -332,3 +332,40 @@ test('extensions: a package\'s elements, Android Int colors, files resolved at b
     /x\.md:6:9: "\.\/none\.geojson": no such file/,
   );
 });
+
+test('feature events: two parameters, read the feature, too many is an error', () => {
+  const layer = {
+    tag: 'mc-l',
+    props: { source: 'asset' as const },
+    required: [],
+    events: { onClick: 'feature' as const },
+  };
+  const source = `MapLibreMapView {
+    var at = null
+    var name = null
+    L {
+        source = "./a"
+        onClick { feature, position ->
+            at = position
+            name = feature.properties.name
+        }
+    }
+}`;
+  const program = parseMapDsl(source);
+  const event = (program.root.children[0] as { events: { params: string[] }[] }).events[0];
+  assert.deepEqual(event.params, ['feature', 'position']);
+  const elements = { ...{}, L: layer };
+  checkProgram(program, mapViewOf(program, mapViews), { elements });
+  const ctx: EvalContext = { mapId: 'm', mapView: null, vars: new Map(), elements };
+  initVars(program, ctx);
+  const feature: Value = { k: 'obj', name: 'Feature', args: { id: 'f', properties: { k: 'obj', name: 'Feature.properties', args: { name: 'A' } } } };
+  const result = runHandler(event as never, [feature, { k: 'geo', lat: 1, lng: 2 }], ctx);
+  assert.equal(result.error, null);
+  assert.deepEqual(ctx.vars.get('at'), { k: 'geo', lat: 1, lng: 2 });
+  assert.equal(ctx.vars.get('name'), 'A');
+
+  const three = parseMapDsl('MapLibreMapView {\n    L {\n        source = "./a"\n        onClick { a, b, c -> }\n    }\n}');
+  assert.throws(() => checkProgram(three, mapViewOf(three, mapViews), { elements }), /hands over 2 values: write onClick \{ feature, position -> … \}/);
+  const twice = () => parseMapDsl('MapLibreMapView {\n    onMapClick { a, a -> }\n}');
+  assert.throws(twice, /two parameters named "a"/);
+});
