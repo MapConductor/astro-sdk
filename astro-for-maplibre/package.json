@@ -5,10 +5,19 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./dsl": "./src/dsl.ts"
   },
-  "files": ["src"],
-  "keywords": ["maps", "maplibre", "astro", "astro-component", "withastro"],
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "maps",
+    "maplibre",
+    "astro",
+    "astro-component",
+    "withastro"
+  ],
   "author": "MapConductor",
   "license": "Apache-2.0",
   "dependencies": {

@@ -7,7 +7,9 @@
     ".": "./src/index.ts",
     "./codec": "./src/codec-entry.ts",
     "./client": "./src/client/index.ts",
-    "./integration": "./src/integration.ts"
+    "./integration": "./src/integration.ts",
+    "./dsl": "./src/dsl/index.ts",
+    "./dsl-client": "./src/client/dsl.ts"
   },
   "files": [
     "src"
@@ -29,5 +31,8 @@
   "devDependencies": {
     "astro": "^7.5.2",
     "typescript": "^5.9.3"
+  },
+  "scripts": {
+    "test": "esbuild test/dsl.test.ts --bundle --platform=node --format=esm --outfile=test/.out/dsl.test.mjs --log-level=warning && node --test test/.out/dsl.test.mjs"
   }
 }

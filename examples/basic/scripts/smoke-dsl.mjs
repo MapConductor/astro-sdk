@@ -1,0 +1,103 @@
+// The ```mapconductor maps of /dev/dsl (MAP_DSL.md).
+// Run against a running `astro preview`: BASE=http://localhost:4392 node scripts/smoke-dsl.mjs <screenshot dir>
+import { chromium } from 'playwright';
+const BASE = process.env.BASE ?? 'http://localhost:4392';
+const out = process.argv[2] ?? '.';
+const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1000, height: 1400 } });
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+page.on('pageerror', (e) => errors.push(String(e)));
+const res = {};
+const ok = (name, cond, detail) => { res[name] = cond ? 'OK' : `FAIL ${JSON.stringify(detail)}`; };
+
+await page.goto(`${BASE}/dev/dsl`);
+await page.waitForFunction(() => document.getElementById('castle-map')?.loaded);
+await page.evaluate(() => document.getElementById('castle-map').loaded);
+await page.waitForTimeout(2500);
+
+const castle = () => page.evaluate(() => {
+  const map = document.getElementById('castle-map');
+  const c = map.controller;
+  const marker = document.getElementById('castle').state;
+  const bubble = map.querySelector('mc-info-bubble');
+  return {
+    marker: c.hasMarker(marker),
+    label: marker.icon?.label,
+    circles: [...map.querySelectorAll('mc-circle')].map((e) => c.hasCircle(e.state)),
+    design: map.state.mapDesignType.id,
+    zoom: Math.round(map.state.cameraPosition.zoom),
+    bubble: bubble ? {
+      marker: JSON.parse(bubble.getAttribute('params')).marker,
+      visible: getComputedStyle(bubble).visibility,
+      heading: bubble.querySelector('h2')?.textContent,
+      escaped: bubble.querySelector('p')?.textContent,
+      tags: bubble.querySelectorAll('b').length,
+      image: bubble.querySelector('img')?.getAttribute('src'),
+      links: [...bubble.querySelectorAll('a')].map((a) => a.textContent),
+    } : null,
+  };
+});
+const screenOf = (id) => page.evaluate((id) => {
+  const map = document.getElementById('castle-map');
+  const p = map.controller.holder.toScreenOffset(document.getElementById(id).state.position);
+  const r = map.getBoundingClientRect();
+  return { x: r.left + p.x, y: r.top + p.y };
+}, id);
+
+const before = await castle();
+ok('map, marker and circle from the block', before.marker && before.label === '城' && before.circles.join() === 'true', before);
+ok('design and camera are the initial values', before.design === 'osm-bright-ja' && before.zoom === 15, before);
+ok('no bubble before a click', before.bubble === null, before.bubble);
+
+// Click the marker (just above its point, on the pin): onClick { marker -> selectedMarker = marker }.
+const at = await screenOf('castle');
+await page.mouse.click(at.x, at.y - 15);
+await page.waitForTimeout(800);
+const shown = await castle();
+const b = shown.bubble;
+ok('the click shows the bubble on the marker', b?.marker === 'castle' && b.visible === 'visible', b);
+ok('the bubble is the Markdown', b?.heading === '松本城' && b.links.join() === '公式サイト', b);
+ok('HTML in the Markdown shows as text', b?.tags === 0 && b?.escaped.includes('<b>これは文字</b>'), b);
+ok('a relative image is resolved from the document (and optimized)', /^\/_astro\/duck\..+\.webp$/.test(b?.image ?? ''), b?.image);
+await page.screenshot({ path: `${out}/dsl-bubble.png`, clip: { x: 0, y: 0, width: 1000, height: 700 } });
+
+// Clicking the map elsewhere: onMapClick { selectedMarker = null }.
+await page.mouse.click(at.x + 200, at.y + 120);
+await page.waitForTimeout(800);
+const hidden = await castle();
+ok('a map click hides the bubble (the element leaves)', hidden.bubble === null, hidden.bubble);
+ok('the camera stays where it is', hidden.zoom === 15, hidden.zoom);
+
+// Clicking it again brings the bubble back.
+await page.mouse.click(at.x, at.y - 15);
+await page.waitForTimeout(800);
+ok('a second click shows it again', (await castle()).bubble?.marker === 'castle');
+
+// The static map: no interpreter, all from the build.
+const stat = await page.evaluate(async () => {
+  const map = document.querySelector('mc-maplibre-map-view-2d');
+  await map.loaded;
+  await new Promise((r) => setTimeout(r, 2500));
+  const c = map.controller;
+  const bubble = map.querySelector('mc-info-bubble');
+  return {
+    marker: c.hasMarker(document.getElementById('tokyo').state),
+    polyline: c.hasPolyline(map.querySelector('mc-polyline').state),
+    raster: c.hasRasterLayer(map.querySelector('mc-raster-layer').state),
+    bubble: bubble && getComputedStyle(bubble).visibility,
+    bubbleText: bubble?.textContent.trim(),
+    attribution: map.querySelector('.mc-map-attribution')?.innerHTML ?? null,
+    script: !!document.querySelector(`script[data-mc-dsl-for="${map.id}"]`),
+  };
+});
+ok('static map: marker, polyline and raster layer', stat.marker && stat.polyline && stat.raster, stat);
+ok('static map: the bubble is shown from the start', stat.bubble === 'visible' && stat.bubbleText === '東京駅', stat);
+ok('static map: the attribution is the Markdown link', /<a href="https:\/\/maps\.gsi\.go\.jp\/development\/ichiran\.html"[^>]*>国土地理院<\/a>/.test(stat.attribution ?? ''), stat.attribution);
+ok('static map: no syntax tree shipped', stat.script === false, stat);
+await page.locator('mc-maplibre-map-view-2d').screenshot({ path: `${out}/dsl-static.png` });
+
+ok('no console errors', errors.length === 0, errors);
+console.log(JSON.stringify(res, null, 2));
+await browser.close();
+process.exit(Object.values(res).every((v) => v === 'OK') ? 0 : 1);

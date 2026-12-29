@@ -1,0 +1,215 @@
+/**
+ * `@mapconductor/astro-sdk/dsl-client`: the interpreter of ```mapconductor
+ * blocks that have vars or events (MAP_DSL.md). The integration's page script
+ * loads it only on pages that have such a block.
+ *
+ * The build wrote the map as `<mc-*>` elements for the vars' initial values,
+ * plus the syntax tree. Here every event runs its handler; when a var changed,
+ * the map block is evaluated again and the elements are added, removed or
+ * given their new params (their own sync then updates the states the map
+ * draws). Nothing in the block runs as JavaScript.
+ */
+import { createGeoPoint, createGeoRectBounds, type GeoPoint, type MapCameraPosition } from '@mapconductor/js-sdk-core';
+import { decodeParams } from '../codec';
+import { MapDslError, type Event, type Pos, type Program } from '../dsl/ast';
+import {
+  initVars,
+  renderChildren,
+  runHandler,
+  toParam,
+  type EvalContext,
+  type Rendered,
+  type StateAccess,
+  type Value,
+} from '../dsl/evaluate';
+import { DSL_SCRIPT_TYPE } from '../dsl/constants';
+import { ELEMENTS, MAP_VIEW_EVENTS, type ValueType } from '../dsl/schema';
+import './index';
+
+type Json = Record<string, unknown>;
+
+const geoValue = (p: { latitude: number; longitude: number; altitude?: number | null }): Value =>
+  p.altitude ? { k: 'geo', lat: p.latitude, lng: p.longitude, alt: p.altitude } : { k: 'geo', lat: p.latitude, lng: p.longitude };
+
+function cameraValue(c: MapCameraPosition): Value {
+  return {
+    k: 'obj',
+    name: 'MapCameraPosition',
+    args: { position: geoValue(c.position), zoom: c.zoom, bearing: c.bearing, tilt: c.tilt },
+  };
+}
+
+/** A property of a state, as a DSL value. */
+function fromJs(js: unknown, type: ValueType): Value {
+  if (js === null || js === undefined) return null;
+  switch (type) {
+    case 'geo': return geoValue(js as GeoPoint);
+    case 'geoList': return { k: 'list', items: (js as GeoPoint[]).map(geoValue) };
+    case 'holes': return { k: 'list', items: (js as GeoPoint[][]).map((ring) => fromJs(ring, 'geoList')) };
+    case 'bounds': {
+      const b = js as { southWest: GeoPoint | null; northEast: GeoPoint | null };
+      return { k: 'obj', name: 'GeoRectBounds', args: { southWest: fromJs(b.southWest, 'geo'), northEast: fromJs(b.northEast, 'geo') } };
+    }
+    case 'color': return { k: 'color', css: String(js) };
+    case 'animation': return { k: 'enum', ns: 'MarkerAnimation', name: String(js) };
+    case 'string': case 'number': case 'int': case 'bool':
+      return js as Value;
+    default:
+      throw new MapDslError(`A ${type} cannot be read in the DSL`, null);
+  }
+}
+
+/** A DSL value as a property of a state. */
+function toJs(value: Value, type: ValueType, pos: Pos, ctx: EvalContext): unknown {
+  const param = toParam(value, type, pos, ctx);
+  if (param === null) return null;
+  type P = { latitude: number; longitude: number; altitude?: number };
+  switch (type) {
+    case 'geo': return createGeoPoint(param as P);
+    case 'geoList': return (param as P[]).map(createGeoPoint);
+    case 'holes': return (param as P[][]).map((ring) => ring.map(createGeoPoint));
+    case 'bounds': {
+      const b = param as { southWest: P; northEast: P };
+      return createGeoRectBounds({ southWest: createGeoPoint(b.southWest), northEast: createGeoPoint(b.northEast) });
+    }
+    case 'icon': return decodeParams<{ v: unknown }>(JSON.stringify({ v: param })).v;
+    default: return param;
+  }
+}
+
+class MapScript {
+  private readonly ctx: EvalContext;
+  private readonly program: Program;
+  private readonly map: HTMLElement;
+  private revision = 0;
+
+  constructor(map: HTMLElement, mapId: string, program: Program) {
+    this.map = map;
+    this.program = program;
+    const states: StateAccess = {
+      read: (kind, state, prop) => fromJs((state as Json)[prop], ELEMENTS[kind].props[prop]),
+      write: (_kind, state, prop, value, type, pos) => {
+        (state as Json)[prop] = toJs(value, type, pos, this.ctx);
+      },
+    };
+    this.ctx = { mapId, mapView: null, vars: new Map(), states };
+    initVars(program, this.ctx);
+    for (const event of program.root.events) {
+      const arg = MAP_VIEW_EVENTS[event.name];
+      (map as unknown as Json)[event.name] = (js: unknown) =>
+        this.fire(event, arg === 'point' ? geoValue(js as GeoPoint) : arg === 'camera' ? cameraValue(js as MapCameraPosition) : undefined);
+    }
+    this.render();
+  }
+
+  get vars(): Map<string, Value> {
+    return this.ctx.vars;
+  }
+
+  fire(event: Event, arg: Value | undefined): void {
+    const { changed, error } = runHandler(event, arg, this.ctx);
+    if (error) console.error(`MapConductor: ${event.name} of ${this.map.id}:`, error instanceof Error ? error.message : error);
+    if (changed) this.render();
+  }
+
+  render(): void {
+    let items: Rendered[];
+    try {
+      items = renderChildren(this.program, this.ctx);
+    } catch (e) {
+      console.error(`MapConductor: ${this.map.id}:`, e instanceof Error ? e.message : e);
+      return;
+    }
+    const revision = ++this.revision;
+    const current = new Map<string, HTMLElement>();
+    for (const el of this.map.querySelectorAll<HTMLElement>(':scope > [data-mc-dsl-key]')) current.set(el.id, el);
+    for (const item of items) {
+      let el = current.get(item.key);
+      current.delete(item.key);
+      if (el && (el.localName !== item.tag || el.dataset.mcDslNid !== String(item.nid))) {
+        el.remove();
+        el = undefined;
+      }
+      // The revision makes every element take its params again: what the block
+      // says wins over what a handler wrote into the state (as on Android).
+      const params = JSON.stringify({ ...item.params, $rev: revision });
+      if (!el) {
+        el = this.create(item);
+        el.setAttribute('params', params);
+        this.map.append(el);
+      } else {
+        el.setAttribute('params', params);
+      }
+      this.wire(el, item);
+    }
+    for (const el of current.values()) el.remove();
+  }
+
+  private create(item: Rendered): HTMLElement {
+    const el = document.createElement(item.tag);
+    el.id = item.key;
+    el.setAttribute('data-mc-dsl-key', '');
+    el.dataset.mcDslNid = String(item.nid);
+    if (item.markdown === null) {
+      el.hidden = true;
+      return el;
+    }
+    el.setAttribute('style', 'display:block;position:absolute;left:0;top:0;visibility:hidden');
+    const body = document.createElement('div');
+    body.className = 'mc-info-bubble';
+    const template = document.getElementById(`${this.ctx.mapId}-content-${item.nid}`) as HTMLTemplateElement | null;
+    if (template) body.append(template.content.cloneNode(true));
+    el.append(body);
+    return el;
+  }
+
+  /** Hands the element's state its event handlers (again after a sync, which resets them). */
+  private wire(el: HTMLElement, item: Rendered): void {
+    if (!item.events.length) return;
+    const state = (el as unknown as { state?: Json }).state;
+    if (!state) return;
+    for (const event of item.events) {
+      state[event.name] = (s: { id: string }) => this.fire(event, { k: 'state', kind: item.name, id: s.id, ref: s });
+    }
+  }
+}
+
+const scripts = new Map<string, MapScript>();
+const started = new WeakSet<Element>();
+
+/** Starts the interpreter of every block on the page not started yet. */
+export async function startMapScripts(root: ParentNode = document): Promise<void> {
+  for (const script of root.querySelectorAll<HTMLScriptElement>(`script[type="${DSL_SCRIPT_TYPE}"]`)) {
+    if (started.has(script)) continue;
+    started.add(script);
+    const { mapId, program } = JSON.parse(script.textContent ?? '{}') as { mapId: string; program: Program };
+    const map = document.getElementById(mapId);
+    if (!map) continue;
+    // The map element's own fields (onMapClick, ...) exist once it is upgraded.
+    await customElements.whenDefined(map.localName);
+    scripts.set(mapId, new MapScript(map, mapId, program));
+  }
+}
+
+/** The vars of a block's map, by the map's id: read and write them from a page script. */
+export function getMapScript(mapId: string): { vars: Record<string, unknown> } {
+  const script = scripts.get(mapId);
+  if (!script) throw new Error(`MapConductor: no \`\`\`mapconductor map with id="${mapId}" that has vars`);
+  const vars = new Proxy({} as Record<string, unknown>, {
+    get: (_t, name: string) => {
+      const v = script.vars.get(name);
+      return v && typeof v === 'object' && v.k === 'state' ? v.ref : v;
+    },
+    set: (_t, name: string, value: unknown) => {
+      if (!script.vars.has(name)) throw new Error(`MapConductor: no var "${name}" in ${mapId}`);
+      const asValue: Value =
+        value && typeof value === 'object' && 'id' in value && 'position' in value
+          ? { k: 'state', kind: 'Marker', id: (value as { id: string }).id, ref: value }
+          : (value as Value);
+      script.vars.set(name, asValue);
+      script.render();
+      return true;
+    },
+  });
+  return { vars };
+}

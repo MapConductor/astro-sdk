@@ -122,7 +122,7 @@ MapLibreMapView(
 
 | 要素 | プロパティ（Android と同じ名前） | イベント |
 |---|---|---|
-| `MapLibreMapView`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition`（その他は未決） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMoveEnd` / `onMapLoaded` |
+| `MapLibreMapView` / `MapLibreMapView2D`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition` `mapDesign`（Android の `rememberMapLibreMapViewState(mapDesign = …, cameraPosition = …)` の引数と同じ名前） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMoveEnd` / `onMapLoaded` |
 | `Marker` | `id` `position` `zIndex` `clickable` `draggable` `icon` `animation` | `onClick` / `onDragStart` / `onDrag` / `onDragEnd` / `onAnimateStart` / `onAnimateEnd` |
 | `Circle` | `id` `center` `radiusMeters` `strokeColor` `strokeWidth` `fillColor` `zIndex` `geodesic` `clickable` | `onClick` |
 | `Polyline` | `id` `points`（または `bounds`） `strokeColor` `strokeWidth` `geodesic` `clickable` `zIndex` | `onClick` |
@@ -136,6 +136,7 @@ MapLibreMapView(
 - 一括の要素（`Markers` など）と拡張（GeoJSON・KML・クラスタリングなど）は v1 に入れない。データを大量に
   載せるページはいまの部品とスクリプトで書く。
 - `Marker` に `content`（吹き出し以外の中身）は無い。吹き出しの中身だけが Markdown。
+- 地図ビューの設定は v1 では `cameraPosition` と `mapDesign`（例: `MapLibreDesign.OsmBrightJa`）だけ（2026-12-29 決定）。UI 設定・カメラ制限・タイリングなどは入れない。`mapDesign` も `cameraPosition` と同じく初期値で、評価し直しても当て直さない。
 - InfoBubble の `contentPadding` / `cornerRadius` / `tailSize` は DSL では公開しない。同じ原則により、
   `bubbleColor` / `borderColor` / `borderWidth` も公開せず、装飾はホスト側に委ねる。
 - `GroundImage` の `tileSize` は公開しない。
@@ -177,13 +178,14 @@ MapLibreMapView {
 
 - `content { … }` 内は DSL の式や文としてではなく、Markdown の本文として扱う。ここでは `//` を DSL コメントとして解釈しない。
 - 見出し、段落、強調、リスト、リンク、画像、コードなどの既存の Markdown 表現を利用できるようにする。
-  表などの拡張記法は、親ドキュメントの Markdown 処理設定に合わせられることを目指す。
+  表などの拡張記法は、親ドキュメントの Markdown 処理設定（Astro の `markdown` 設定、GFM など）がそのまま効く範囲で対応する。
+  無理に独自対応はしない（2026-12-29 決定）。
 - **本文は Markdown だけを扱う**（2026-12-29 決定）。本文に書かれた HTML のタグは描画せず、文字としてそのまま表示する。
   `class` や `style` も付けられない。HTML や CSS を扱い始めると「地図という文章」から外れるため。
   カスタムのリッチテキスト文法や、本文中の変数展開・JavaScript・MDX コンポーネントも入れない。
 - リンクと画像の URL は `http:` / `https:` / `mailto:` と相対パスだけを通す。`javascript:` などそれ以外は、リンクにせず文字として表示する。
-- リンクや画像の相対パスは、地図を記述している Markdown ドキュメントと同じ基準で解決する方針。
-  Astro のアセット処理との整合性は実装時に検証する。
+- 画像の相対パスは、地図を書いた Markdown ドキュメントのあるディレクトリから解決する（2026-12-29 決定）。本文は
+  Astro の Markdown 処理にそのまま渡すので、本文の外の画像と同じ扱い（最適化を含む）になる。
 - 本文と吹き出しの装飾はサイトのテーマ、CSS、および SDK の既定値に委ねる。
 - Markdown の構造と意図した改行を保持する。
 - **本文の終わり**: `content {` の行と同じ字下げで `}` だけが書かれた行が来たら、そこで本文が終わる。本文の中の `{` / `}` や、深い字下げの `}` は本文の一部として扱う。
@@ -283,7 +285,7 @@ Compose の content と同じ考え方。
   地図は止めない。誤りの前に行われた代入は取り消さず、そのあと 1 回だけ評価し直す（Kotlin でラムダの途中で例外が
   起きたときと同じ。取り消しの仕組みは持たない）。
 
-## 帰属表示（提案）
+## 帰属表示
 
 タイルや画像の出典を示す帰属表示は、多くの配信元が利用条件として求める。「地図という文章」の出典なので、
 装飾ではなく内容として DSL で書けるようにする。
@@ -319,11 +321,40 @@ MapLibreMapView {
 - `var` は `getMapScript("map").vars.selectedMarker` で読み書きできる。書いたら評価し直す。
 - 地図ビューの `id` は `MapLibreMapView { id = "map" … }` で付ける（無ければ自動で付く）。
 
+## 実装（2026-12-29、v1 の試作）
+
+| 場所 | 中身 |
+|---|---|
+| `astro-sdk/src/dsl/parse.ts` | 文字列 → 構文木。`content { … }` の本文は生のまま読む（終わりは `content` と同じ字下げの `}` だけの行） |
+| `astro-sdk/src/dsl/schema.ts` | 書ける名前の一覧（要素・プロパティ・イベント・値のオブジェクト・定数）。Android の名前のまま |
+| `astro-sdk/src/dsl/evaluate.ts` | ビルド時の検査（通らない分岐も含めて名前と、値が直書きのプロパティの型）・評価・イベント処理。ビルドとブラウザで同じもの |
+| `astro-sdk/src/dsl/remark.ts` | コードブロック → 地図の HTML。Sätteri（Astro 7 の既定）と remark の両方に登録できる |
+| `astro-sdk/src/client/dsl.ts` | ブラウザのインタプリタ。`var` かイベントのある地図だけで読み込む |
+| `astro-sdk/src/integration.ts` | Markdown 処理への登録と、地図のあるページだけで要素を読み込むページスクリプト |
+| `astro-for-maplibre/src/dsl.ts` | `MapLibreMapView` / `MapLibreMapView2D` と `MapLibreDesign.*` の定義。integration が自動で見つける |
+
+- **ビルド時**: 最初の状態の地図を、`.astro` コンポーネントと同じ `<mc-*>` 要素として出す。吹き出しの本文はページの
+  Markdown 処理（Sätteri）で解析してから HTML のタグを文字に変え、URL を絞って差し込む。画像はページの他の画像と
+  同じく Astro が処理する（相対パスはドキュメントの場所から、最適化つき）。
+- **動きのある地図**: 構文木（吹き出しの本文は抜いたもの）と、すべての吹き出しの本文の `<template>` をページに置く。
+  イベントで `var` が変わったら評価し直し、`<mc-*>` 要素を足す・消す・params を差し替える（要素の sync が state を
+  更新する。差し替えのたびに版番号を変えるので、ブロックに書いた値が state を上書きする）。
+- **動きのない地図**: 構文木もインタプリタも出さない。読み込むのは要素と地図だけ。
+- 確認: `npm test --workspace @mapconductor/astro-sdk`（9 本）、`examples/basic/src/pages/dev/dsl.md` と
+  `scripts/smoke-dsl.mjs`（15 項目: マーカーを押すと吹き出し、地図を押すと消える、カメラは戻らない、HTML は文字、
+  危ないリンクは外れる、相対画像、帰属表示のリンク、動きのない地図に構文木が無い、console エラー 0）。
+
+### 実装で分かったこと
+
+- Astro 7 の既定の Markdown 処理は Sätteri（Rust）。remark プラグインは `@astrojs/markdown-remark` を入れないと
+  動かないので、Sätteri の mdast プラグインとして登録する（`markdown.processor.options.mdastPlugins`）。
+- integration は Vite のモジュールランナーで読み込まれ、フックの時点ではランナーが閉じている。プロバイダの
+  `dsl` の読み込みは `mapconductor()` を呼んだ時点で始める。Sätteri（ネイティブ）は Node の `import()` で読む。
+
 ## 未決
 
-- InfoBubble の本文で使える Markdown 拡張（表など）の範囲と、相対リンク・画像パスの解決（Astro のアセット処理との整合）。
-- 帰属表示の提案（上の「帰属表示」）の確認。
-- 地図ビューの他のプロパティ（`mapDesignType`、UI 設定、カメラ制限など）を v1 にどこまで入れるか。
+- `.mdx` での動作は未確認。
+- 吹き出しの中身が地図の上端より高いと、上が切れる（いまの `<InfoBubble>` と同じ）。
 
 ## 保留
 

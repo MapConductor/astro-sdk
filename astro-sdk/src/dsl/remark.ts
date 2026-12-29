@@ -1,0 +1,247 @@
+/**
+ * Turns ```mapconductor blocks into maps, at build time. The integration
+ * registers it with the page's Markdown processor: Sätteri (Astro's default,
+ * `satteriMapConductor`) or unified/remark (`@astrojs/markdown-remark`,
+ * `remarkMapConductor`).
+ *
+ * A block becomes the same `<mc-*>` elements the `.astro` components write,
+ * evaluated once with the vars' initial values. The Markdown of each
+ * InfoBubble stays Markdown in the page's tree, so the page's own Markdown
+ * processing (GFM, images relative to the document, ...) applies to it too.
+ * A block with vars or events also carries its syntax tree and every bubble's
+ * content (as a <template>) for the interpreter in the browser.
+ */
+import { relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MapDslError, type ChildStmt, type ElementNode, type Program } from './ast';
+import { DSL_LANG, DSL_SCRIPT_TYPE } from './constants';
+import { checkProgram, initVars, isInteractive, mapViewOf, renderChildren, renderMapView, type EvalContext } from './evaluate';
+import { isAllowedUrl } from './markdown';
+import { parseMapDsl } from './parse';
+import type { MapViewDefinition } from './schema';
+
+export { DSL_LANG, DSL_SCRIPT_TYPE };
+
+// Minimal mdast shapes (no dependency on @types/mdast).
+export interface MdNode {
+  type: string;
+  value?: string;
+  lang?: string | null;
+  url?: string;
+  alt?: string | null;
+  children?: MdNode[];
+  position?: { start: { line: number; column: number } };
+}
+
+/** Markdown text -> mdast nodes, with the page's Markdown features. */
+export type MarkdownParser = (markdown: string) => MdNode[];
+
+export interface MapConductorPluginOptions {
+  mapViews: readonly MapViewDefinition[];
+}
+
+const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const html = (value: string): MdNode => ({ type: 'html', value });
+
+function hash(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0).toString(36);
+}
+
+/** A key of the document for the ids of its maps. */
+function documentKey(path: string | undefined): string {
+  return hash(path ? relative(process.cwd(), path) : '');
+}
+
+const LINE_SEPARATOR = String.fromCharCode(0x2028);
+const PARAGRAPH_SEPARATOR = String.fromCharCode(0x2029);
+
+/** JSON that is safe inside a <script> element. */
+function scriptJson(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .split(LINE_SEPARATOR).join('\\u2028')
+    .split(PARAGRAPH_SEPARATOR).join('\\u2029');
+}
+
+/**
+ * Markdown only: an HTML tag written in a bubble shows as written, and a link
+ * or an image keeps its URL only if it is http(s), mailto or relative.
+ */
+export function sanitizeMarkdown(nodes: MdNode[]): MdNode[] {
+  const out: MdNode[] = [];
+  for (const node of nodes) {
+    const { position: _position, ...plain } = node;
+    if (plain.type === 'html') {
+      out.push({ type: 'text', value: plain.value ?? '' });
+      continue;
+    }
+    if ((plain.type === 'link' || plain.type === 'definition') && plain.url !== undefined && !isAllowedUrl(plain.url)) {
+      if (plain.children) out.push(...sanitizeMarkdown(plain.children));
+      continue;
+    }
+    if (plain.type === 'image' && plain.url !== undefined && !isAllowedUrl(plain.url)) {
+      out.push({ type: 'text', value: plain.alt ?? '' });
+      continue;
+    }
+    if (plain.children) plain.children = sanitizeMarkdown(plain.children);
+    out.push(plain);
+  }
+  return out;
+}
+
+function bubbleNodes(program: Program): ElementNode[] {
+  const out: ElementNode[] = [];
+  const walk = (stmts: ChildStmt[]) => {
+    for (const s of stmts) {
+      if (s.t === 'if') {
+        walk(s.then);
+        walk(s.else ?? []);
+      } else if (s.content) {
+        out.push(s);
+      }
+    }
+  };
+  walk(program.root.children);
+  return out;
+}
+
+/** Where `e` is in the Markdown file: the block's first line is the line after the fence. */
+function located(e: unknown, fenceLine: number, path: string | undefined): Error {
+  if (!(e instanceof MapDslError)) return e as Error;
+  const where = e.pos ? `:${fenceLine + e.pos.line}:${e.pos.column}` : '';
+  const message = e.message.replace(/ \(line \d+, column \d+\)$/, '');
+  const error = new Error(`${path ?? 'Markdown'}${where}: ${message}`);
+  error.name = 'MapConductorDslError';
+  return error;
+}
+
+/** One ```mapconductor block -> the nodes that replace it. */
+export function buildMap(
+  source: string,
+  where: { path: string | undefined; fenceLine: number; index: number },
+  options: MapConductorPluginOptions,
+  markdown: MarkdownParser,
+): MdNode[] {
+  let program: Program;
+  let mapView: MapViewDefinition;
+  const ctx: EvalContext = { mapId: '', mapView: null, vars: new Map() };
+  let map: ReturnType<typeof renderMapView>;
+  let children: ReturnType<typeof renderChildren>;
+  try {
+    program = parseMapDsl(source);
+    mapView = mapViewOf(program, options.mapViews);
+    checkProgram(program, mapView);
+    ctx.mapView = mapView;
+    ctx.mapId = `mc-map-${documentKey(where.path)}-${where.index}`;
+    initVars(program, ctx);
+    map = renderMapView(program, ctx);
+    if (map.id) ctx.mapId = map.id;
+    children = renderChildren(program, ctx);
+  } catch (e) {
+    throw located(e, where.fenceLine, where.path);
+  }
+  const markdownOf = (text: string) => sanitizeMarkdown(markdown(text));
+  const mapId = ctx.mapId;
+  const out: MdNode[] = [
+    html(
+      `<div class="mapconductor-map" data-mc-dsl-map="${attr(mapId)}" ` +
+        'style="position:relative;height:var(--mapconductor-map-height,400px)">' +
+        `<${mapView.tag} data-mc-map id="${attr(mapId)}" params="${attr(JSON.stringify(map.params))}" ` +
+        'style="display:block;position:relative;overflow:hidden;width:100%;height:100%">' +
+        '<div data-mc-canvas style="width:100%;height:100%"></div>',
+    ),
+  ];
+  for (const child of children) {
+    const open =
+      `<${child.tag} id="${attr(child.key)}" data-mc-dsl-key data-mc-dsl-nid="${child.nid}" ` +
+      `params="${attr(JSON.stringify(child.params))}"`;
+    if (child.markdown === null) {
+      out.push(html(`${open} hidden></${child.tag}>`));
+    } else {
+      out.push(
+        html(`${open} style="display:block;position:absolute;left:0;top:0;visibility:hidden"><div class="mc-info-bubble">`),
+        ...markdownOf(child.markdown),
+        html(`</div></${child.tag}>`),
+      );
+    }
+  }
+  out.push(html(`</${mapView.tag}>`));
+  if (isInteractive(program)) {
+    for (const bubble of bubbleNodes(program)) {
+      out.push(html(`<template id="${attr(mapId)}-content-${bubble.nid}">`), ...markdownOf(bubble.content!.markdown), html('</template>'));
+    }
+    // The bubbles' Markdown is in the templates above (rendered and checked);
+    // the browser needs only to know which element has content.
+    const shipped = JSON.parse(JSON.stringify(program), (key, value) =>
+      key === 'content' && value ? { t: 'content', markdown: '', pos: value.pos } : value,
+    ) as Program;
+    out.push(html(`<script type="${DSL_SCRIPT_TYPE}" data-mc-dsl-for="${attr(mapId)}">${scriptJson({ mapId, program: shipped })}</script>`));
+  }
+  out.push(html('</div>'));
+  return out;
+}
+
+// ------------------------------------------------------------------ Sätteri
+
+interface SatteriContext {
+  readonly fileURL: URL | undefined;
+  readonly data: Record<string, unknown>;
+  replaceNode(node: unknown, content: unknown[]): void;
+}
+
+const INDEX_KEY = 'mapconductorMapIndex';
+
+/** Astro's default Markdown processor (`markdown.processor = satteri()`). */
+export function satteriMapConductor(options: MapConductorPluginOptions, markdown: MarkdownParser) {
+  return {
+    name: 'mapconductor',
+    options: { position: true },
+    before(_root: unknown, ctx: SatteriContext) {
+      ctx.data[INDEX_KEY] = 0;
+    },
+    code(node: MdNode, ctx: SatteriContext) {
+      if (node.lang !== DSL_LANG) return;
+      const index = (ctx.data[INDEX_KEY] as number | undefined) ?? 0;
+      ctx.data[INDEX_KEY] = index + 1;
+      const path = ctx.fileURL ? fileURLToPath(ctx.fileURL) : undefined;
+      ctx.replaceNode(node, buildMap(node.value ?? '', { path, fenceLine: node.position?.start.line ?? 0, index }, options, markdown));
+    },
+  };
+}
+
+// ------------------------------------------------------------------ remark
+
+interface RemarkProcessor {
+  parse(text: string): MdNode;
+}
+
+/** unified/remark (`@astrojs/markdown-remark` as `markdown.processor`). */
+export function remarkMapConductor(this: RemarkProcessor, options: MapConductorPluginOptions) {
+  // eslint-disable-next-line @typescript-eslint/no-this-alias
+  const processor = this;
+  const markdown: MarkdownParser = (text) => processor.parse(text).children ?? [];
+  return (tree: MdNode, file: { path?: string }) => {
+    let index = 0;
+    const walk = (parent: MdNode) => {
+      const kids = parent.children;
+      if (!kids) return;
+      for (let i = 0; i < kids.length; i++) {
+        const node = kids[i];
+        if (node.type === 'code' && node.lang === DSL_LANG) {
+          const where = { path: file.path, fenceLine: node.position?.start.line ?? 0, index: index++ };
+          const replacement = buildMap(node.value ?? '', where, options, markdown);
+          kids.splice(i, 1, ...replacement);
+          i += replacement.length - 1;
+        } else {
+          walk(node);
+        }
+      }
+    };
+    walk(tree);
+  };
+}

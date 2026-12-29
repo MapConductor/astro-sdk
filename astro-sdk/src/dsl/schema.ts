@@ -1,0 +1,221 @@
+/**
+ * What a ```mapconductor block can name: elements, their properties and events,
+ * value constructors and constants. The names are Android's (MAP_DSL.md).
+ *
+ * Imported on the server (build) and in the browser (interpreter): data only.
+ */
+
+/** How a property's value is checked and turned into the element's params. */
+export type ValueType =
+  | 'string'
+  | 'number'
+  | 'int'
+  | 'bool'
+  | 'geo'
+  | 'geoList'
+  | 'holes'
+  | 'bounds'
+  | 'color'
+  | 'dp'
+  | 'icon'
+  | 'animation'
+  | 'camera'
+  | 'rasterSource'
+  | 'design'
+  | 'markerRef'
+  | 'tileScheme'
+  | 'attributionRules'
+  | 'inlineMarkdown';
+
+/** What an event hands its handler. */
+export type EventArg = 'state' | 'point' | 'camera' | 'none';
+
+export interface ElementDef {
+  /** The custom element the build writes. */
+  tag: string;
+  /** DSL name -> type. */
+  props: Record<string, ValueType>;
+  /** At least one name of each group must be given. */
+  required: string[][];
+  events: Record<string, EventArg>;
+  /** InfoBubble: has `content { … }`. */
+  content?: boolean;
+  /** DSL name -> the element's params key, where they differ. */
+  paramName?: Record<string, string>;
+}
+
+/** A map view a provider package offers (see astro-for-maplibre's `dsl` entry). */
+export interface MapViewDefinition {
+  /** The element name in the DSL: `MapLibreMapView`. */
+  name: string;
+  tag: string;
+  /** The module that defines `tag` in the browser. */
+  client: string;
+  /** `mapDesign` constants: `MapLibreDesign.OsmBrightJa` -> the element's encoded design. */
+  designs: { namespace: string; values: Record<string, unknown> };
+}
+
+const shape = { strokeColor: 'color', strokeWidth: 'dp', zIndex: 'int', clickable: 'bool' } as const;
+
+export const ELEMENTS: Record<string, ElementDef> = {
+  Marker: {
+    tag: 'mc-marker',
+    props: {
+      id: 'string', position: 'geo', zIndex: 'int', clickable: 'bool', draggable: 'bool', icon: 'icon', animation: 'animation',
+    },
+    required: [['position']],
+    events: {
+      onClick: 'state', onDragStart: 'state', onDrag: 'state', onDragEnd: 'state', onAnimateStart: 'state', onAnimateEnd: 'state',
+    },
+  },
+  Circle: {
+    tag: 'mc-circle',
+    props: { id: 'string', center: 'geo', radiusMeters: 'number', fillColor: 'color', geodesic: 'bool', ...shape },
+    required: [['center'], ['radiusMeters']],
+    events: { onClick: 'state' },
+  },
+  Polyline: {
+    tag: 'mc-polyline',
+    props: { id: 'string', points: 'geoList', bounds: 'bounds', geodesic: 'bool', ...shape },
+    required: [['points', 'bounds']],
+    events: { onClick: 'state' },
+  },
+  Polygon: {
+    tag: 'mc-polygon',
+    props: { id: 'string', points: 'geoList', holes: 'holes', bounds: 'bounds', fillColor: 'color', geodesic: 'bool', ...shape },
+    required: [['points', 'bounds']],
+    events: { onClick: 'state' },
+  },
+  Rectangle: {
+    tag: 'mc-rectangle',
+    props: { id: 'string', bounds: 'bounds', fillColor: 'color', ...shape },
+    required: [['bounds']],
+    events: { onClick: 'state' },
+  },
+  GroundImage: {
+    tag: 'mc-ground-image',
+    props: { id: 'string', bounds: 'bounds', imageUrl: 'string', opacity: 'number', clickable: 'bool' },
+    required: [['bounds'], ['imageUrl']],
+    events: { onClick: 'state' },
+  },
+  RasterLayer: {
+    tag: 'mc-raster-layer',
+    props: { id: 'string', source: 'rasterSource', opacity: 'number', visible: 'bool', zIndex: 'int' },
+    required: [['source']],
+    events: {},
+  },
+  InfoBubble: {
+    tag: 'mc-info-bubble',
+    props: { id: 'string', marker: 'markerRef', position: 'geo' },
+    required: [['marker', 'position']],
+    events: {},
+    content: true,
+  },
+};
+
+export const MAP_VIEW_PROPS: Record<string, ValueType> = { id: 'string', cameraPosition: 'camera', mapDesign: 'design' };
+export const MAP_VIEW_PARAM_NAME: Record<string, string> = { mapDesign: 'mapDesignType' };
+export const MAP_VIEW_EVENTS: Record<string, EventArg> = {
+  onMapClick: 'point',
+  onMapLongClick: 'point',
+  onCameraMoveStart: 'camera',
+  onCameraMoveEnd: 'camera',
+  onMapLoaded: 'none',
+};
+
+/** Value constructors: argument name -> type. Positional arguments only where `positional` says. */
+export interface CtorDef {
+  args: Record<string, ValueType>;
+  required: string[];
+  /** The argument names in order, for positional calls (GeoPoint and its factories). */
+  positional?: string[];
+}
+
+export const CTORS: Record<string, CtorDef> = {
+  GeoPoint: {
+    args: { latitude: 'number', longitude: 'number', altitude: 'number' },
+    required: ['latitude', 'longitude'],
+    positional: ['latitude', 'longitude', 'altitude'],
+  },
+  'GeoPoint.fromLatLong': {
+    args: { latitude: 'number', longitude: 'number' },
+    required: ['latitude', 'longitude'],
+    positional: ['latitude', 'longitude'],
+  },
+  'GeoPoint.fromLongLat': {
+    args: { longitude: 'number', latitude: 'number' },
+    required: ['longitude', 'latitude'],
+    positional: ['longitude', 'latitude'],
+  },
+  MapCameraPosition: {
+    args: { position: 'geo', zoom: 'number', bearing: 'number', tilt: 'number' },
+    required: ['position'],
+  },
+  DefaultMarkerIcon: {
+    args: { fillColor: 'color', strokeColor: 'color', strokeWidth: 'dp', scale: 'number', label: 'string', labelTextColor: 'color' },
+    required: [],
+  },
+  GeoRectBounds: { args: { southWest: 'geo', northEast: 'geo' }, required: ['southWest', 'northEast'] },
+  'RasterLayerSource.UrlTemplate': {
+    args: {
+      template: 'string', tileSize: 'int', minZoom: 'int', maxZoom: 'int', scheme: 'tileScheme', attributionRules: 'attributionRules',
+    },
+    required: ['template'],
+  },
+  'RasterLayerSource.TileJson': { args: { url: 'string' }, required: ['url'] },
+  'RasterLayerSource.ArcGisService': { args: { serviceUrl: 'string' }, required: ['serviceUrl'] },
+  AttributionRule: {
+    args: { attribution: 'inlineMarkdown', minZoom: 'int', maxZoom: 'int', bounds: 'bounds' },
+    required: ['attribution'],
+  },
+};
+CTORS.ColorDefaultIcon = CTORS.DefaultMarkerIcon;
+
+/** Android's Compose `Color` names. */
+export const COLORS: Record<string, string> = {
+  Black: '#000000',
+  DarkGray: '#444444',
+  Gray: '#888888',
+  LightGray: '#cccccc',
+  White: '#ffffff',
+  Red: '#ff0000',
+  Green: '#00ff00',
+  Blue: '#0000ff',
+  Yellow: '#ffff00',
+  Cyan: '#00ffff',
+  Magenta: '#ff00ff',
+  Transparent: '#00000000',
+};
+
+export const ENUMS: Record<string, string[]> = {
+  MarkerAnimation: ['Drop', 'Bounce'],
+  TileScheme: ['XYZ', 'TMS'],
+};
+
+/** The closest of `candidates` to `name`, for "did you mean". */
+export function closest(name: string, candidates: Iterable<string>): string | null {
+  let best: string | null = null;
+  let bestScore = Infinity;
+  for (const c of candidates) {
+    const d = distance(name.toLowerCase(), c.toLowerCase());
+    if (d < bestScore) {
+      bestScore = d;
+      best = c;
+    }
+  }
+  return best !== null && bestScore <= Math.max(2, Math.floor(name.length / 3)) ? best : null;
+}
+
+function distance(a: string, b: string): number {
+  const dp = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = dp[0];
+    dp[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = dp[j];
+      dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return dp[b.length];
+}
