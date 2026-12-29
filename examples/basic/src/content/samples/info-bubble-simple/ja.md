@@ -34,3 +34,37 @@ MapLibreMapView {
 
 - マーカーを押すと吹き出しが開きます。
 - 地図の他の所を押すと閉じます。
+
+## コード
+
+この地図は、Markdown に次のコードブロックを書いただけです。
+
+````markdown
+```mapconductor
+MapLibreMapView {
+    cameraPosition = MapCameraPosition(position = (37.7749, -122.4194), zoom = 10)
+
+    var selected = "simple-text-bubble"
+
+    Marker {
+        id = "simple-text-bubble"
+        position = (37.7749, -122.4194)
+        icon = DefaultMarkerIcon(fillColor = "#2563eb", label = "SF", labelTextColor = Color.White)
+        onClick { marker -> selected = marker }
+    }
+
+    onMapClick { selected = null }
+
+    if (selected != null) {
+        InfoBubble {
+            marker = selected
+            content { San Francisco - The Golden Gate City }
+        }
+    }
+}
+```
+````
+
+- `var selected` が、どのマーカーの吹き出しを開いているかを持ちます（Compose の `remember { mutableStateOf(...) }` にあたります）。
+- `onClick { marker -> selected = marker }` で押されたマーカーを入れ、`onMapClick { selected = null }` で空にします。
+- `if (selected != null)` の中の `InfoBubble` は、`selected` が空でない間だけ地図に出ます。
