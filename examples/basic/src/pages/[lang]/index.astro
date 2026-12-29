@@ -1,0 +1,32 @@
+---
+import DslLayout from '../../layouts/DslLayout.astro';
+import { CATEGORIES, LANGUAGES, UI, type Language } from '../../i18n/ui';
+import { idOf, samplesIn } from '../../lib/samples';
+
+export function getStaticPaths() {
+  return LANGUAGES.map((lang) => ({ params: { lang } }));
+}
+const { lang } = Astro.params as { lang: Language };
+const ui = UI[lang];
+const samples = await samplesIn(lang);
+---
+<DslLayout lang={lang} title={ui.siteTitle} description={ui.siteDescription}>
+  <h1>{ui.siteTitle}</h1>
+  <p>{ui.siteDescription}</p>
+  {CATEGORIES.map((category) => {
+    const items = samples.filter((s) => s.data.category === category);
+    return items.length > 0 && (
+      <section>
+        <h2>{ui.categories[category]}</h2>
+        <dl class="sample-list">
+          {items.map((s) => (
+            <>
+              <dt><a href={`/${lang}/${idOf(s).page}/`}>{s.data.title}</a></dt>
+              <dd>{s.data.description}</dd>
+            </>
+          ))}
+        </dl>
+      </section>
+    );
+  })}
+</DslLayout>

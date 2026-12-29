@@ -143,6 +143,7 @@ function forEachElement(stmts: ChildStmt[], fn: (node: ElementNode) => void): vo
       forEachElement(s.else ?? [], fn);
     } else {
       fn(s);
+      forEachElement(s.children, fn);
     }
   }
 }
@@ -154,8 +155,9 @@ function bubbleNodes(program: Program): ElementNode[] {
       if (s.t === 'if') {
         walk(s.then);
         walk(s.else ?? []);
-      } else if (s.content) {
-        out.push(s);
+      } else {
+        if (s.content) out.push(s);
+        walk(s.children);
       }
     }
   };
@@ -223,20 +225,28 @@ export function buildMap(
         '<div data-mc-canvas style="width:100%;height:100%"></div>',
     ),
   ];
-  for (const child of children) {
-    const open =
-      `<${child.tag} id="${attr(child.key)}" data-mc-dsl-key data-mc-dsl-nid="${child.nid}" ` +
-      `params="${attr(JSON.stringify(child.params))}"`;
-    if (child.markdown === null) {
-      out.push(html(`${open} hidden></${child.tag}>`));
-    } else {
-      out.push(
-        html(`${open} style="display:block;position:absolute;left:0;top:0;visibility:hidden"><div class="mc-info-bubble">`),
-        ...markdownOf(child.markdown),
-        html(`</div></${child.tag}>`),
-      );
+  const emit = (items: typeof children) => {
+    for (const child of items) {
+      const open =
+        `<${child.tag} id="${attr(child.key)}" data-mc-dsl-key data-mc-dsl-nid="${child.nid}"${child.mapScope ? ' data-mc-map' : ''} ` +
+        `params="${attr(JSON.stringify(child.params))}"`;
+      if (child.markdown !== null) {
+        out.push(
+          html(`${open} style="display:block;position:absolute;left:0;top:0;visibility:hidden"><div class="mc-info-bubble">`),
+          ...markdownOf(child.markdown),
+          html(`</div></${child.tag}>`),
+        );
+      } else if (child.children.length || child.mapScope) {
+        // A group: its elements are inside it (display:contents, as its component writes).
+        out.push(html(`${open} style="display:contents">`));
+        emit(child.children);
+        out.push(html(`</${child.tag}>`));
+      } else {
+        out.push(html(`${open} hidden></${child.tag}>`));
+      }
     }
-  }
+  };
+  emit(children);
   out.push(html(`</${mapView.tag}>`));
   if (isInteractive(program)) {
     for (const bubble of bubbleNodes(program)) {

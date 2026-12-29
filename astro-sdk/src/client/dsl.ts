@@ -162,9 +162,13 @@ class MapScript {
       console.error(`MapConductor: ${this.map.id}:`, e instanceof Error ? e.message : e);
       return;
     }
-    const revision = ++this.revision;
+    this.renderInto(this.map, items, ++this.revision);
+  }
+
+  /** Makes the DSL elements directly in `container` the `items` (recursively for a group). */
+  private renderInto(container: HTMLElement, items: Rendered[], revision: number): void {
     const current = new Map<string, HTMLElement>();
-    for (const el of this.map.querySelectorAll<HTMLElement>(':scope > [data-mc-dsl-key]')) current.set(el.id, el);
+    for (const el of container.querySelectorAll<HTMLElement>(':scope > [data-mc-dsl-key]')) current.set(el.id, el);
     for (const item of items) {
       let el = current.get(item.key);
       current.delete(item.key);
@@ -178,14 +182,17 @@ class MapScript {
       // The revision makes every element take its params again: what the block
       // says wins over what a handler wrote into the state (as on Android).
       const params = JSON.stringify({ ...item.params, $rev: revision });
+      const created = !el;
       if (!el) {
         el = this.create(item);
         el.setAttribute('params', once ? paramsNow : params);
-        this.map.append(el);
       } else if (!once) {
         el.setAttribute('params', params);
       }
       if (once) this.given.set(el, paramsNow);
+      // A group's elements first, so that they are there when the group connects.
+      if (item.children.length || item.mapScope) this.renderInto(el, item.children, revision);
+      if (created) container.append(el);
       this.wire(el, item);
     }
     for (const el of current.values()) el.remove();
@@ -196,6 +203,11 @@ class MapScript {
     el.id = item.key;
     el.setAttribute('data-mc-dsl-key', '');
     el.dataset.mcDslNid = String(item.nid);
+    if (item.mapScope) el.setAttribute('data-mc-map', '');
+    if (item.children.length || item.mapScope) {
+      el.style.display = 'contents';
+      return el;
+    }
     if (item.markdown === null) {
       el.hidden = true;
       return el;
@@ -223,6 +235,16 @@ class MapScript {
         else console.error(`MapConductor: <${item.tag}> cannot hit-test a map click for ${event.name}`);
         continue;
       }
+      if (defs[event.name] === 'event') {
+        // Android's PolylineEvent etc.: `event.state`, `event.clicked`.
+        state[event.name] = (e: { state: { id: string }; clicked: GeoPoint }) =>
+          this.fire(event, {
+            k: 'obj',
+            name: `${item.name}Event`,
+            args: { state: { k: 'state', kind: item.name, id: e.state.id, ref: e.state }, clicked: geoValue(e.clicked) },
+          });
+        continue;
+      }
       state[event.name] = (s: { id: string }) => this.fire(event, { k: 'state', kind: item.name, id: s.id, ref: s });
     }
   }
@@ -245,29 +267,73 @@ export async function startMapScripts(root: ParentNode = document): Promise<void
     if (!map) continue;
     // The map element's own fields (onMapClick, ...) exist once it is upgraded.
     await customElements.whenDefined(map.localName);
-    scripts.set(mapId, new MapScript(map, mapId, program, elements));
+    const mapScript = new MapScript(map, mapId, program, elements);
+    scripts.set(mapId, mapScript);
+    for (const resolve of waiting.get(mapId) ?? []) resolve(mapScript);
+    waiting.delete(mapId);
   }
+}
+
+/** A var's value as a page script sees it: coordinates as GeoPoints, a marker as its state. */
+function valueToJs(v: Value | undefined): unknown {
+  if (v === undefined || v === null || typeof v !== 'object') return v;
+  switch (v.k) {
+    case 'geo': return createGeoPoint({ latitude: v.lat, longitude: v.lng, altitude: v.alt });
+    case 'state': return v.ref;
+    case 'list': return v.items.map(valueToJs);
+    case 'color': return v.css;
+    case 'dp': return v.v;
+    case 'enum': return v.name;
+    default: return v;
+  }
+}
+
+/** What a page script writes, as a var's value. */
+function jsToValue(js: unknown): Value {
+  if (js === undefined || js === null) return null;
+  if (typeof js === 'number' || typeof js === 'string' || typeof js === 'boolean') return js;
+  if (Array.isArray(js)) return { k: 'list', items: js.map(jsToValue) };
+  const o = js as Record<string, unknown>;
+  if (typeof o.latitude === 'number' && typeof o.longitude === 'number' && !('id' in o)) {
+    return geoValue(o as { latitude: number; longitude: number; altitude?: number });
+  }
+  if (typeof o.id === 'string' && 'position' in o) return { k: 'state', kind: 'Marker', id: o.id, ref: js };
+  throw new Error('MapConductor: a var holds a number, a string, true/false, null, a coordinate or a marker state');
+}
+
+const waiting = new Map<string, ((script: MapScript) => void)[]>();
+
+function varsOf(mapId: string, script: MapScript): { vars: Record<string, unknown> } {
+  const vars = new Proxy({} as Record<string, unknown>, {
+    get: (_t, name: string) => valueToJs(script.vars.get(name)),
+    set: (_t, name: string, value: unknown) => {
+      if (!script.vars.has(name)) throw new Error(`MapConductor: no var "${name}" in ${mapId}`);
+      script.vars.set(name, jsToValue(value));
+      script.render();
+      return true;
+    },
+    has: (_t, name: string) => script.vars.has(name),
+    ownKeys: () => [...script.vars.keys()],
+    getOwnPropertyDescriptor: (_t, name: string) =>
+      script.vars.has(name) ? { enumerable: true, configurable: true, value: valueToJs(script.vars.get(name)) } : undefined,
+  });
+  return { vars };
 }
 
 /** The vars of a block's map, by the map's id: read and write them from a page script. */
 export function getMapScript(mapId: string): { vars: Record<string, unknown> } {
   const script = scripts.get(mapId);
   if (!script) throw new Error(`MapConductor: no \`\`\`mapconductor map with id="${mapId}" that has vars`);
-  const vars = new Proxy({} as Record<string, unknown>, {
-    get: (_t, name: string) => {
-      const v = script.vars.get(name);
-      return v && typeof v === 'object' && v.k === 'state' ? v.ref : v;
-    },
-    set: (_t, name: string, value: unknown) => {
-      if (!script.vars.has(name)) throw new Error(`MapConductor: no var "${name}" in ${mapId}`);
-      const asValue: Value =
-        value && typeof value === 'object' && 'id' in value && 'position' in value
-          ? { k: 'state', kind: 'Marker', id: (value as { id: string }).id, ref: value }
-          : (value as Value);
-      script.vars.set(name, asValue);
-      script.render();
-      return true;
-    },
+  return varsOf(mapId, script);
+}
+
+/** `getMapScript`, once the block's map has started (a page script may run before the interpreter). */
+export function whenMapScript(mapId: string): Promise<{ vars: Record<string, unknown> }> {
+  const script = scripts.get(mapId);
+  if (script) return Promise.resolve(varsOf(mapId, script));
+  return new Promise((resolve) => {
+    const list = waiting.get(mapId) ?? [];
+    list.push((s) => resolve(varsOf(mapId, s)));
+    waiting.set(mapId, list);
   });
-  return { vars };
 }

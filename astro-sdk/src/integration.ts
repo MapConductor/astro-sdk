@@ -12,8 +12,8 @@
  *   map views of the provider packages installed (or those given as `mapViews`).
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -133,11 +133,30 @@ const CONTENT_TYPES: Record<string, string> = {
   '.pmtiles': 'application/octet-stream',
 };
 
-/** The files blocks name, served at /_mapconductor/<hash>/<name> (dev) and written there (build). */
+/**
+ * The files blocks name, served at /_mapconductor/<hash>/<name> (dev) and
+ * written there (build).
+ *
+ * Kept in Astro's cache directory as well: Astro does not render a content
+ * collection entry again while it is unchanged, so a build may write a page
+ * that names a file this process never resolved.
+ */
 class Assets {
   /** Path under the site -> the file. */
-  readonly files = new Map<string, string>();
+  private readonly files = new Map<string, string>();
   base = '/';
+  private store: string | null = null;
+
+  /** Reads what earlier runs resolved (`cacheDir`: Astro's `config.cacheDir`). */
+  open(cacheDir: string): void {
+    this.store = join(cacheDir, 'mapconductor-assets.json');
+    try {
+      const saved = JSON.parse(readFileSync(this.store, 'utf8')) as Record<string, string>;
+      for (const [served, file] of Object.entries(saved)) if (!this.files.has(served)) this.files.set(served, file);
+    } catch {
+      // None yet.
+    }
+  }
 
   resolve(path: string, documentPath: string | undefined): string {
     if (/^https?:\/\//i.test(path) || path.startsWith('/')) return path;
@@ -145,12 +164,52 @@ class Assets {
     if (!documentPath) throw new Error(`"${path}": a relative path needs the document's location`);
     const file = resolve(dirname(documentPath), path);
     if (!existsSync(file) || !statSync(file).isFile()) throw new Error(`"${path}": no such file (${file})`);
-    const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
-    const served = `${ASSET_DIR}/${hash}/${basename(file)}`;
-    this.files.set(served, file);
+    const served = `${ASSET_DIR}/${hashOf(file)}/${basename(file)}`;
+    if (this.files.get(served) !== file) {
+      this.files.set(served, file);
+      this.save();
+    }
     return `${this.base}${served}`;
   }
+
+  /** The file served at `served` (a path under the site), if it still has that content. */
+  fileOf(served: string): string | null {
+    const file = this.files.get(served);
+    if (!file || !existsSync(file)) return null;
+    return served.split('/')[1] === hashOf(file) ? file : null;
+  }
+
+  private save(): void {
+    if (!this.store) return;
+    try {
+      mkdirSync(dirname(this.store), { recursive: true });
+      writeFileSync(this.store, JSON.stringify(Object.fromEntries(this.files)));
+    } catch (e) {
+      console.warn('[@mapconductor/astro-sdk] could not save the list of files:', e);
+    }
+  }
 }
+
+const hashOf = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+
+/** The /_mapconductor/ files the built pages name. */
+async function servedIn(dir: string): Promise<Set<string>> {
+  const found = new Set<string>();
+  const walk = async (d: string) => {
+    for (const entry of await readdir(d, { withFileTypes: true })) {
+      const path = join(d, entry.name);
+      if (entry.isDirectory()) await walk(path);
+      else if (entry.name.endsWith('.html')) {
+        for (const m of (await readFile(path, 'utf8')).matchAll(new RegExp(`/(${ASSET_DIR}/[0-9a-f]{12}/[^"'&<>?#\\s]+)`, 'g'))) {
+          found.add(decodeURIComponent(m[1]!));
+        }
+      }
+    }
+  };
+  await walk(dir);
+  return found;
+}
+
 /**
  * The page script: on a page with a ```mapconductor map, loads the elements,
  * the provider's map element and (for a map with vars or events) the
@@ -197,6 +256,7 @@ export default function mapconductor(options: MapConductorOptions = {}): AstroIn
       'astro:config:setup': async ({ config, updateConfig, injectScript }) => {
         const found = await detected;
         assets.base = config.base.endsWith('/') ? config.base : `${config.base}/`;
+        assets.open(fileURLToPath(config.cacheDir));
         const plugin: MapConductorPluginOptions = {
           mapViews: found.mapViews,
           elements: found.elements,
@@ -211,7 +271,7 @@ export default function mapconductor(options: MapConductorOptions = {}): AstroIn
           res.end(await readFile(tileServiceWorkerFile()));
         });
         server.middlewares.use(`/${ASSET_DIR}/`, async (req, res, next) => {
-          const file = assets.files.get(`${ASSET_DIR}${decodeURIComponent((req.url ?? '').split('?')[0])}`);
+          const file = assets.fileOf(`${ASSET_DIR}${decodeURIComponent((req.url ?? '').split('?')[0])}`);
           if (!file) return next();
           res.setHeader('Content-Type', CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream');
           res.end(await readFile(file));
@@ -220,7 +280,12 @@ export default function mapconductor(options: MapConductorOptions = {}): AstroIn
       'astro:build:done': async ({ dir }) => {
         const out = fileURLToPath(dir);
         await writeFile(join(out, SW_PATH.slice(1)), await readFile(tileServiceWorkerFile()));
-        for (const [served, file] of assets.files) {
+        for (const served of await servedIn(out)) {
+          const file = assets.fileOf(served);
+          if (!file) {
+            console.warn(`[@mapconductor/astro-sdk] /${served} is named by a page but its file is gone or changed`);
+            continue;
+          }
           await mkdir(dirname(join(out, served)), { recursive: true });
           await copyFile(file, join(out, served));
         }

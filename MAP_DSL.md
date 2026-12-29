@@ -124,14 +124,17 @@ MapLibreMapView(
 |---|---|---|
 | `MapLibreMapView` / `MapLibreMapView2D`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition` `mapDesign`（Android の `rememberMapLibreMapViewState(mapDesign = …, cameraPosition = …)` の引数と同じ名前） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMoveEnd` / `onMapLoaded` |
 | `Marker` | `id` `position` `zIndex` `clickable` `draggable` `icon` `animation` | `onClick` / `onDragStart` / `onDrag` / `onDragEnd` / `onAnimateStart` / `onAnimateEnd` |
-| `Circle` | `id` `center` `radiusMeters` `strokeColor` `strokeWidth` `fillColor` `zIndex` `geodesic` `clickable` | `onClick` |
-| `Polyline` | `id` `points`（または `bounds`） `strokeColor` `strokeWidth` `geodesic` `clickable` `zIndex` | `onClick` |
-| `Polygon` | `id` `points` `holes`（または `bounds`） `strokeColor` `strokeWidth` `fillColor` `geodesic` `clickable` `zIndex` | `onClick` |
-| `Rectangle` | `id` `bounds` `strokeColor` `strokeWidth` `fillColor` `clickable` `zIndex` | `onClick` |
-| `GroundImage` | `id` `bounds` `imageUrl` `opacity` `clickable` | `onClick` |
+| `Circle` | `id` `center` `radiusMeters` `strokeColor` `strokeWidth` `fillColor` `zIndex` `geodesic` `clickable` | `onClick { event -> }` |
+| `Polyline` | `id` `points`（または `bounds`） `strokeColor` `strokeWidth` `geodesic` `clickable` `zIndex` | `onClick { event -> }` |
+| `Polygon` | `id` `points` `holes`（または `bounds`） `strokeColor` `strokeWidth` `fillColor` `geodesic` `clickable` `zIndex` | `onClick { event -> }` |
+| `Rectangle` | `id` `bounds` `strokeColor` `strokeWidth` `fillColor` `clickable` `zIndex` | `onClick { event -> }` |
+| `GroundImage` | `id` `bounds` `imageUrl`（ファイル: 相対パスはドキュメントから） `opacity` `clickable` | `onClick { event -> }` |
 | `RasterLayer` | `id` `source` `opacity` `visible` `zIndex` | — |
 | `InfoBubble` | `marker` または `position`、`content { … }` | — |
 
+- 図形の `onClick` は Android と同じく `PolylineEvent` などを渡す（2026-12-30）: `event.clicked` が押した場所、
+  `event.state` が押された図形（`event.state.id`）。マーカーの `onClick` は Android と同じく `MarkerState` をそのまま渡す。
+- `DefaultMarkerIcon` の `labelPosition`（`"left top"` など、横と縦の 2 語）も書ける。
 - `extra` は v1 では書けない（スクリプトで state に入れる）。
 - 一括の要素（`Markers` など）は v1 に入れない。データを大量に載せるページはいまの部品とスクリプトで書く。
 - 拡張（GeoJSON・KML・クラスタリングなど）の要素は、各拡張パッケージが持つ（「拡張パッケージ」の節）。
@@ -361,12 +364,23 @@ GeoJSONLayer {
   - 読めるのは `feature.id` と `feature.properties.<名前>`（文字・数・真偽値の属性）。Kotlin では
     `feature.properties["name"]` だが、DSL に添字の構文は無いので `.` で読む。
   - 要素の側は `processMapClick(point): boolean` を持ち、定義のイベントの型を `feature` にする。
-- まだ: 子要素を持つ要素（`MarkerClusterGroup { Marker { … } }`）。
+- **子要素を持つ要素**（2026-12-30）: 定義の `children` に、中に置いてよい要素を書く（`MarkerClusterGroup` は `Marker`、
+  `HeatmapOverlay` は `HeatmapPoint`）。中にも `if` が書ける。ビルドは要素を入れ子で書き出し（`display:contents`）、
+  インタプリタも入れ子のまま足す・消す。`mapScope: true` の要素は子の地図スコープになる（`data-mc-map`、
+  クラスタグループのコンポーネントと同じ）。
+- いまある拡張の定義: `GeoJSONLayer` / `KMLLayer`（`source`、`onClick { feature, position -> }`）、
+  `HeatmapOverlay { HeatmapPoint }`、`PMTilesRasterLayer`（`url` はファイル、`attribution` は 1 行の Markdown）、
+  `MarkerClusterGroup { Marker }`（値で渡せる設定だけ。`clusterIconProvider` などの関数は入れない）。
+- **ファイルとキャッシュ**: Astro は変わっていないコンテンツコレクションの項目を描き直さない。そのためビルドの途中で
+  解決されないファイルがあるので、解決したファイルの一覧を Astro のキャッシュ（`mapconductor-assets.json`）にも残し、
+  ビルドの最後に、出力したページが名指しするファイルだけを、内容のハッシュを確かめてからコピーする。
 
 ## スクリプトとの接点
 
 - 要素の state は今まで通り `getMarkerState("castle")` などで取れる。
-- `var` は `getMapScript("map").vars.selectedMarker` で読み書きできる。書いたら評価し直す。
+- `var` は `getMapScript("map").vars.selectedMarker` で読み書きできる。書いたら評価し直す。地図が動き出す前に走る
+  スクリプトは `await whenMapScript("map")`。座標は `{ latitude, longitude }` で書き、読むと GeoPoint、マーカーは
+  その state になる。
 - 地図ビューの `id` は `MapLibreMapView { id = "map" … }` で付ける（無ければ自動で付く）。
 
 ## 実装（2026-12-29、v1 の試作）
@@ -404,9 +418,21 @@ GeoJSONLayer {
   `dsl` の読み込みは `mapconductor()` を呼んだ時点で、すべて同時に始める（1 つ目を待ってから 2 つ目を始めると、
   その間にランナーが閉じる）。Sätteri（ネイティブ）は Node の `import()` で読む。
 
+## サンプルアプリ（2026-12-30 決定）
+
+`examples/basic` のサンプルは DSL だけで書く。操作パネル・大量データ・計算をするページは載せない（大量データは
+GeoPackage などのファイルで渡す）。スクリプトと組み合わせる例は 2 本（three.js、スクリプトから `var` を書く）。
+
+- 1 ページ 1 フォルダ: `src/content/samples/<ページ>/<言語>.md`。ページが名指しするファイル（GeoJSON・画像・
+  `script.ts`）も同じフォルダに置き、言語で共有する。
+- URL は `/<言語>/<ページ>/`。いまは日本語（`ja`）だけ。言語を足すときは `<言語>.md` を書いて
+  `src/i18n/ui.ts` の `LANGUAGES` と UI の言葉を足す。まだ訳していないページは日本語のページが出る。
+- `script.ts` はそのページでだけ読み込む（Markdown の中の `<script>` は Astro がまとめないため）。
+- 確認: `scripts/smoke-samples.mjs`（全ページの地図が読み込まれ console エラーが無いことと、各ページの動き）。
+
 ## 未決
 
-- `.mdx` での動作は未確認。
+- `.mdx` での動作は未確認。コンテンツコレクションの `.md`（サンプルアプリ）では動く。
 - 吹き出しの中身が地図の上端より高いと、上が切れる（いまの `<InfoBubble>` と同じ）。
 
 ## 保留

@@ -35,14 +35,15 @@ export type ValueType =
   | 'asset';
 
 /**
- * What an event hands its handler. `feature`: a feature of a data layer and
+ * What an event hands its handler. `event`: a shape's click, Android's
+ * `PolylineEvent` etc. (`event.state`, `event.clicked`). `feature`: a feature of a data layer and
  * where it was clicked (Android's `onClick: (feature, position) -> Unit` of
  * GeoJSONLayerState / KMLLayerState).
  */
-export type EventArg = 'state' | 'point' | 'camera' | 'none' | 'feature';
+export type EventArg = 'state' | 'point' | 'camera' | 'none' | 'feature' | 'event';
 
 /** How many parameters a handler of each kind may name. */
-export const EVENT_PARAMS: Record<EventArg, number> = { state: 1, point: 1, camera: 1, none: 0, feature: 2 };
+export const EVENT_PARAMS: Record<EventArg, number> = { state: 1, point: 1, camera: 1, none: 0, feature: 2, event: 1 };
 
 export interface ElementDef {
   /** The custom element the build writes. */
@@ -63,6 +64,10 @@ export interface ElementDef {
    * interpreter then replaces it when they change, rather than setting them.
    */
   liveParams?: boolean;
+  /** The elements it may hold (`MarkerClusterGroup { Marker { … } }`). None by default. */
+  children?: string[];
+  /** It is the map scope of its children (the server writes `data-mc-map` on it, as the cluster group's component does). */
+  mapScope?: boolean;
 }
 
 /**
@@ -104,31 +109,31 @@ export const ELEMENTS: Record<string, ElementDef> = {
     tag: 'mc-circle',
     props: { id: 'string', center: 'geo', radiusMeters: 'number', fillColor: 'color', geodesic: 'bool', ...shape },
     required: [['center'], ['radiusMeters']],
-    events: { onClick: 'state' },
+    events: { onClick: 'event' },
   },
   Polyline: {
     tag: 'mc-polyline',
     props: { id: 'string', points: 'geoList', bounds: 'bounds', geodesic: 'bool', ...shape },
     required: [['points', 'bounds']],
-    events: { onClick: 'state' },
+    events: { onClick: 'event' },
   },
   Polygon: {
     tag: 'mc-polygon',
     props: { id: 'string', points: 'geoList', holes: 'holes', bounds: 'bounds', fillColor: 'color', geodesic: 'bool', ...shape },
     required: [['points', 'bounds']],
-    events: { onClick: 'state' },
+    events: { onClick: 'event' },
   },
   Rectangle: {
     tag: 'mc-rectangle',
     props: { id: 'string', bounds: 'bounds', fillColor: 'color', ...shape },
     required: [['bounds']],
-    events: { onClick: 'state' },
+    events: { onClick: 'event' },
   },
   GroundImage: {
     tag: 'mc-ground-image',
-    props: { id: 'string', bounds: 'bounds', imageUrl: 'string', opacity: 'number', clickable: 'bool' },
+    props: { id: 'string', bounds: 'bounds', imageUrl: 'asset', opacity: 'number', clickable: 'bool' },
     required: [['bounds'], ['imageUrl']],
-    events: { onClick: 'state' },
+    events: { onClick: 'event' },
   },
   RasterLayer: {
     tag: 'mc-raster-layer',
@@ -184,7 +189,10 @@ export const CTORS: Record<string, CtorDef> = {
     required: ['position'],
   },
   DefaultMarkerIcon: {
-    args: { fillColor: 'color', strokeColor: 'color', strokeWidth: 'dp', scale: 'number', label: 'string', labelTextColor: 'color' },
+    args: {
+      fillColor: 'color', strokeColor: 'color', strokeWidth: 'dp', scale: 'number', label: 'string', labelTextColor: 'color',
+      labelPosition: 'string',
+    },
     required: [],
   },
   GeoRectBounds: { args: { southWest: 'geo', northEast: 'geo' }, required: ['southWest', 'northEast'] },

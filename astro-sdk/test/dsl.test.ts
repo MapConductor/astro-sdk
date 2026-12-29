@@ -369,3 +369,58 @@ test('feature events: two parameters, read the feature, too many is an error', (
   const twice = () => parseMapDsl('MapLibreMapView {\n    onMapClick { a, a -> }\n}');
   assert.throws(twice, /two parameters named "a"/);
 });
+
+test('groups: a cluster holds markers (nested in the HTML, its map scope); others cannot', () => {
+  const group = {
+    tag: 'mc-marker-cluster-group',
+    props: { clusterRadiusPx: 'number' as const },
+    required: [],
+    events: {},
+    children: ['Marker'],
+    mapScope: true,
+  };
+  const source = `MapLibreMapView {
+    var show = true
+    MarkerClusterGroup {
+        clusterRadiusPx = 60
+        Marker { id = "a"; position = (35, 139) }
+        if (show) {
+            Marker { id = "b"; position = (35.1, 139.1); onClick { m -> show = false } }
+        }
+    }
+}`;
+  const nodes = buildMap(source, { path: undefined, fenceLine: 0, index: 0 }, { mapViews, elements: { MarkerClusterGroup: group } }, () => []);
+  const out = nodes.map((n) => n.value ?? '').join('');
+  assert.match(out, /<mc-marker-cluster-group [^>]*data-mc-map [^>]*style="display:contents"><mc-marker id="a"[^>]*><\/mc-marker><mc-marker id="b"[^>]*><\/mc-marker><\/mc-marker-cluster-group>/);
+  assert.throws(
+    () => buildMap('MapLibreMapView {\n    MarkerClusterGroup {\n        Circle { center = (0, 0); radiusMeters = 1 }\n    }\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews, elements: { MarkerClusterGroup: group } }, () => []),
+    /MarkerClusterGroup holds Marker, not Circle/,
+  );
+  assert.throws(
+    () => buildMap('MapLibreMapView {\n    Polygon {\n        points = [(0, 0), (1, 1), (0, 1)]\n        Marker { position = (0, 0) }\n    }\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, () => []),
+    /Polygon cannot hold other elements/,
+  );
+});
+
+test('shape clicks hand an event (Android PolylineEvent): event.clicked, event.state.id', () => {
+  const program = parseMapDsl(`MapLibreMapView {
+    var at = null
+    var line = null
+    Polyline {
+        id = "p"
+        points = [(0, 0), (1, 1)]
+        onClick { event ->
+            at = event.clicked
+            line = event.state.id
+        }
+    }
+}`);
+  checkProgram(program, mapViewOf(program, mapViews));
+  const ctx: EvalContext = { mapId: 'm', mapView: null, vars: new Map() };
+  initVars(program, ctx);
+  const event = (program.root.children[0] as { events: never[] }).events[0];
+  const value: Value = { k: 'obj', name: 'PolylineEvent', args: { state: { k: 'state', kind: 'Polyline', id: 'p', ref: {} }, clicked: { k: 'geo', lat: 0.5, lng: 0.5 } } };
+  assert.equal(runHandler(event, value, ctx).error, null);
+  assert.deepEqual(ctx.vars.get('at'), { k: 'geo', lat: 0.5, lng: 0.5 });
+  assert.equal(ctx.vars.get('line'), 'p');
+});

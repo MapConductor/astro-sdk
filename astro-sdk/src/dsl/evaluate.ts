@@ -350,6 +350,10 @@ export interface Rendered {
   events: Event[];
   /** InfoBubble: the Markdown of its `content`. */
   markdown: string | null;
+  /** The elements inside it (a MarkerClusterGroup's markers). */
+  children: Rendered[];
+  /** It is the map scope of its children (`data-mc-map`). */
+  mapScope: boolean;
 }
 
 export function initVars(program: Program, ctx: EvalContext): void {
@@ -390,22 +394,22 @@ export function renderMapView(program: Program, ctx: EvalContext): { id: string 
 /** The elements inside the map for the current vars. */
 export function renderChildren(program: Program, ctx: EvalContext): Rendered[] {
   const scope: Scope = { ctx, locals: new Map() };
+  return renderList(program.root.children, scope, new Set());
+}
+
+function renderList(stmts: ChildStmt[], scope: Scope, keys: Set<string>): Rendered[] {
   const out: Rendered[] = [];
-  const keys = new Set<string>();
-  const walk = (stmts: ChildStmt[]) => {
-    for (const s of stmts) {
-      if (s.t === 'if') {
-        walk(condition(s.cond, scope) ? s.then : s.else ?? []);
-        continue;
-      }
-      const r = renderElement(s, scope);
-      if (!r) continue;
-      if (keys.has(r.key)) throw new MapDslError(`Two elements have the id "${r.key}"`, s.pos);
-      keys.add(r.key);
-      out.push(r);
+  for (const s of stmts) {
+    if (s.t === 'if') {
+      out.push(...renderList(condition(s.cond, scope) ? s.then : s.else ?? [], scope, keys));
+      continue;
     }
-  };
-  walk(program.root.children);
+    const r = renderElement(s, scope, keys);
+    if (!r) continue;
+    if (keys.has(r.key)) throw new MapDslError(`Two elements have the id "${r.key}"`, s.pos);
+    keys.add(r.key);
+    out.push(r);
+  }
   return out;
 }
 
@@ -415,7 +419,7 @@ function condition(e: Expr, scope: Scope): boolean {
   return v;
 }
 
-function renderElement(node: ElementNode, scope: Scope): Rendered | null {
+function renderElement(node: ElementNode, scope: Scope, keys: Set<string>): Rendered | null {
   const def = elementsOf(scope.ctx)[node.name];
   const params: Record<string, unknown> = {};
   let key = `${scope.ctx.mapId}-${node.nid}`;
@@ -445,6 +449,8 @@ function renderElement(node: ElementNode, scope: Scope): Rendered | null {
     params,
     events: node.events,
     markdown: node.content?.markdown ?? null,
+    children: def.children ? renderList(node.children, scope, keys) : [],
+    mapScope: def.mapScope === true,
   };
 }
 
@@ -501,7 +507,7 @@ export function runHandler(event: Event, arg: Value | Value[] | undefined, ctx: 
 export function isInteractive(program: Program): boolean {
   if (program.root.vars.length || program.root.events.length) return true;
   const walk = (stmts: ChildStmt[]): boolean =>
-    stmts.some((s) => (s.t === 'if' ? walk(s.then) || walk(s.else ?? []) : s.events.length > 0));
+    stmts.some((s) => (s.t === 'if' ? walk(s.then) || walk(s.else ?? []) : s.events.length > 0 || walk(s.children)));
   return walk(program.root.children);
 }
 
@@ -528,18 +534,29 @@ export function checkProgram(
   }
   checkBlock(root, MAP_VIEW_PROPS, MAP_VIEW_EVENTS, varNames, ctx, mapView.name);
   if (root.content) throw new MapDslError('content is written in an InfoBubble', root.content.pos);
-  const walk = (stmts: ChildStmt[]) => {
-    for (const s of stmts) {
-      if (s.t === 'if') {
-        checkExpr(s.cond, varNames, new Set(), ctx);
-        walk(s.then);
-        walk(s.else ?? []);
-        continue;
-      }
-      checkElement(s, varNames, ctx, mapView);
+  checkChildren(root.children, null, varNames, ctx, mapView);
+}
+
+/** The elements in `stmts` (in every branch), held by `parent` (null: the map). */
+function checkChildren(
+  stmts: ChildStmt[],
+  parent: { name: string; def: ElementDef } | null,
+  varNames: Set<string>,
+  ctx: EvalContext,
+  mapView: MapViewDefinition,
+): void {
+  for (const s of stmts) {
+    if (s.t === 'if') {
+      checkExpr(s.cond, varNames, new Set(), ctx);
+      checkChildren(s.then, parent, varNames, ctx, mapView);
+      checkChildren(s.else ?? [], parent, varNames, ctx, mapView);
+      continue;
     }
-  };
-  walk(root.children);
+    if (parent && !parent.def.children!.includes(s.name)) {
+      throw new MapDslError(`${parent.name} holds ${parent.def.children!.join(', ')}, not ${s.name}`, s.pos);
+    }
+    checkElement(s, varNames, ctx, mapView);
+  }
 }
 
 function checkElement(node: ElementNode, varNames: Set<string>, ctx: EvalContext, mapView: MapViewDefinition): void {
@@ -549,11 +566,12 @@ function checkElement(node: ElementNode, varNames: Set<string>, ctx: EvalContext
     const extra = node.name === mapView.name ? ' (a map view is the outermost block only)' : hint(node.name, Object.keys(elements));
     throw new MapDslError(`Unknown element ${node.name}${extra}`, node.pos);
   }
-  if (node.children.length) {
+  if (node.children.length && !def.children) {
     const child = node.children[0];
     throw new MapDslError(`${node.name} cannot hold other elements`, child.pos);
   }
   checkBlock(node, def.props, def.events, varNames, ctx, node.name);
+  if (def.children) checkChildren(node.children, { name: node.name, def }, varNames, ctx, mapView);
   if (def.content && !node.content) throw new MapDslError(`${node.name} needs content { … }`, node.pos);
   if (!def.content && node.content) throw new MapDslError(`${node.name} has no content (only InfoBubble does)`, node.content.pos);
 }
