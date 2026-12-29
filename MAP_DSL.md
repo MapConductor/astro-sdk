@@ -111,6 +111,7 @@ MapLibreMapView(
 ## 置き場所
 
 - Markdown のコードブロック ```` ```mapconductor ````。`.md` でも `.mdx` でも書ける。
+  言語名は `map` にしない。他のプラグインが同じような記法を作ったときに衝突しないよう、製品名にする（2026-12-29 決定）。
 - astro-sdk の integration（いま `tile-sw.js` を置いているもの）が remark プラグインを登録し、ビルド時に
   コードブロックを地図に変える。利用者が足すのは integration だけ。
 - GitHub やエディタでは通常のコードブロックとして表示される。地図が描画されなくても、地図の定義と本文が読める。
@@ -177,7 +178,10 @@ MapLibreMapView {
 - `content { … }` 内は DSL の式や文としてではなく、Markdown の本文として扱う。ここでは `//` を DSL コメントとして解釈しない。
 - 見出し、段落、強調、リスト、リンク、画像、コードなどの既存の Markdown 表現を利用できるようにする。
   表などの拡張記法は、親ドキュメントの Markdown 処理設定に合わせられることを目指す。
-- カスタムのリッチテキスト文法や、本文中の変数展開・JavaScript・MDX コンポーネントは v1 では導入しない。
+- **本文は Markdown だけを扱う**（2026-12-29 決定）。本文に書かれた HTML のタグは描画せず、文字としてそのまま表示する。
+  `class` や `style` も付けられない。HTML や CSS を扱い始めると「地図という文章」から外れるため。
+  カスタムのリッチテキスト文法や、本文中の変数展開・JavaScript・MDX コンポーネントも入れない。
+- リンクと画像の URL は `http:` / `https:` / `mailto:` と相対パスだけを通す。`javascript:` などそれ以外は、リンクにせず文字として表示する。
 - リンクや画像の相対パスは、地図を記述している Markdown ドキュメントと同じ基準で解決する方針。
   Astro のアセット処理との整合性は実装時に検証する。
 - 本文と吹き出しの装飾はサイトのテーマ、CSS、および SDK の既定値に委ねる。
@@ -194,19 +198,21 @@ MapLibreMapView {
 | 文字列 | `"castle"` | `"castle"` |
 | 真偽 | `true` | `true` / `false` |
 | なし | `null` | `null` |
-| 座標 `GeoPoint` | `GeoPoint(36.238, 137.969)` | `(36.238, 137.969)`（緯度・経度の順。高度は 3 つめ） |
+| 座標 `GeoPoint` | `GeoPoint(36.238, 137.969)` / `GeoPoint.fromLongLat(137.969, 36.238)` | `(36.238, 137.969)`（緯度・経度の順。高度は 3 つめ）。Android と同じ `GeoPoint(36.238, 137.969)`、`GeoPoint(latitude = 36.238, longitude = 137.969)`、`GeoPoint.fromLatLong(36.238, 137.969)`、`GeoPoint.fromLongLat(137.969, 36.238)`（経度・緯度の順）も書ける |
 | 座標の列 | `listOf(p1, p2)` | `[(36.23, 137.96), (36.24, 137.97)]` |
 | 範囲 `GeoRectBounds` | `GeoRectBounds(southWest = p1, northEast = p2)` | `GeoRectBounds(southWest = (…), northEast = (…))` |
-| 色 | `Color(0x333366FF)` / `Color.Red` | `"#3366ff33"`（`#rrggbb` / `#rrggbbaa`） |
+| 色 | `Color(0x333366FF)` / `Color.Red` | `"#3366ff33"`（`#rrggbb` / `#rrggbbaa`）、または Android の名前 `Color.Red`（`Black` / `DarkGray` / `Gray` / `LightGray` / `White` / `Red` / `Green` / `Blue` / `Yellow` / `Cyan` / `Magenta` / `Transparent`） |
 | 長さ `Dp` | `4.dp` | `4.dp` |
 | 列挙 | `MarkerAnimation.Drop` | `MarkerAnimation.Drop` |
 | タイルの出どころ `RasterLayerSource` | `RasterLayerSource.UrlTemplate(template = "https://…/{z}/{x}/{y}.png", tileSize = 256)` | 同じ書き方。`UrlTemplate(template, tileSize, minZoom, maxZoom, scheme)` / `TileJson(url)` / `ArcGisService(serviceUrl)`。`scheme` は `TileScheme.XYZ` / `TileScheme.TMS` |
 | 値のオブジェクト | `MapCameraPosition(position = …, zoom = 15.0)`、`DefaultMarkerIcon(label = "城")` | 同じ書き方（名前付き引数だけ） |
 | state を渡す | `InfoBubble(marker = castleState)` | `marker = selectedMarker`（state を持つ var）または `marker = "castle"`（id） |
 
+- `"#rrggbbaa"` は透明度が**最後**（CSS と同じ）。Android の `Color(0xAARRGGBB)` は透明度が先頭なので、写すときは並べ替える。
+- 座標の書き方は複数あるが、どれも同じ `GeoPoint` になる。`(…, …)` はいつも緯度・経度の順。経度から書きたいときは `GeoPoint.fromLongLat` を使う。
 - 値のオブジェクト（`MapCameraPosition` / `DefaultMarkerIcon` / `GeoRectBounds` など）は、astro-sdk の codec が
   いまサーバからブラウザへ渡せるものと同じ範囲。引数名は Android と同じ。
-- `RasterLayerSource.UrlTemplate` の `tileSize` は描画の内部設定ではなく、タイルの出どころが決める値（配信されるタイルの大きさ）なので書ける。`attributionRules` は v1 では書けない（帰属表示の書き方は未決）。
+- `RasterLayerSource.UrlTemplate` の `tileSize` は描画の内部設定ではなく、タイルの出どころが決める値（配信されるタイルの大きさ）なので書ける。`attributionRules` は下の「帰属表示」を参照。
 - state が来るべき所に文字列を書いたら、その id の要素の state を指す（いまの `<InfoBubble marker="castle">` と同じ）。
 
 ## 文
@@ -218,7 +224,7 @@ MapLibreMapView {
 | `var` | 地図ビューのブロックの先頭側（要素より前） | `var selectedMarker = null` |
 | イベント | 要素・地図ビューのブロック | `onClick { marker -> … }`（引数は省略可） |
 | 代入 | イベントの中 | `selectedMarker = marker` / `marker.position = point` |
-| `if` / `else` | 地図ビューのブロック、イベントの中 | `if (selectedMarker != null) { … } else { … }` |
+| `if` / `else if` / `else` | 地図ビューのブロック、イベントの中 | `if (selected == "castle") { … } else if (selected != null) { … } else { … }` |
 
 文は 1 行に 1 つ（Kotlin と同じく改行で区切る）。ブロックは `{ }`。コメントは `//`。
 `onClick { marker -> selectedMarker = marker }` のような単一文のインラインブロックも許す。
@@ -271,11 +277,41 @@ Compose の content と同じ考え方。
   あるブロックは、構文木を属性で受け取った小さなインタプリタが、イベントのたびに評価し直す。
   DSL を **JavaScript として実行しない**。構文木を限定された命令・型・プロパティの範囲で評価する。
 - **安全性**: 利用可能な値の型と読み書きできるプロパティを許可リストで管理し、任意のメソッドやプロトタイプへの
-  アクセスを許可しない。InfoBubble の Markdown も HTML・URL の扱いを検証し、CMS 等の信頼できない入力から
-  任意コードが実行されないようにする（HTML の許可範囲・サニタイズ方針は実装時に確定する）。
+  アクセスを許可しない。InfoBubble の本文と帰属表示は Markdown だけを扱い、HTML のタグは文字として表示し、
+  URL は許可した種類だけを通す。CMS 等の信頼できない入力からも任意のコードは動かない。
 - **実行時の誤り**（`null` のプロパティを読んだ等）はコンソールに出し、そのイベントの残りの処理を中断する。
   地図は止めない。誤りの前に行われた代入は取り消さず、そのあと 1 回だけ評価し直す（Kotlin でラムダの途中で例外が
   起きたときと同じ。取り消しの仕組みは持たない）。
+
+## 帰属表示（提案）
+
+タイルや画像の出典を示す帰属表示は、多くの配信元が利用条件として求める。「地図という文章」の出典なので、
+装飾ではなく内容として DSL で書けるようにする。
+
+```mapconductor
+MapLibreMapView {
+    RasterLayer {
+        source = RasterLayerSource.UrlTemplate(
+            template = "https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png",
+            tileSize = 256,
+            attributionRules = [
+                AttributionRule(attribution = "出典：[国土地理院](https://maps.gsi.go.jp/development/ichiran.html)"),
+            ],
+        )
+    }
+}
+```
+
+- **書き方は Android と同じ。** `RasterLayerSource.UrlTemplate` の `attributionRules` に `AttributionRule` の列を渡す。
+  `AttributionRule` の引数も Android と同じ `attribution` / `minZoom` / `maxZoom` / `bounds`
+  （そのズームと範囲が見えているときだけ出す）。
+- **表示は SDK に任せる。** 地図の隅の帰属表示（`MapAttributionOverlay` と同じもの）に、見えている分が自動で並ぶ。
+  ベースマップ自身の帰属表示（スタイルが持つもの）も今まで通り出る。DSL では位置・色・大きさを変えられない。
+- **文字は Markdown の 1 行**（リンクと強調だけ）。吹き出しの本文と同じ規則で、HTML のタグは文字として表示する。
+  いまの Web の帰属表示は文字列を HTML として描いている（React の `MapAttributionOverlay` は
+  `dangerouslySetInnerHTML`）。DSL から渡すときはビルド時に Markdown を安全な HTML に変えてから渡し、
+  書かれた HTML をそのまま流さない。
+- 地図全体に付ける帰属表示（タイルの出どころに結び付かないもの）は v1 では入れない。出典の文章は地図の外の本文に書く。
 
 ## スクリプトとの接点
 
@@ -285,11 +321,11 @@ Compose の content と同じ考え方。
 
 ## 未決
 
-- コードブロックの言語名（`mapconductor` / `map` / `mc`）。
-- 座標に `GeoPoint(36.238, 137.969)` の書き方も許すか（Android と同じ見た目になるが、書き方が 2 つになる）。
-- 色に Android の名前（`Color.Red`）も許すか。
-- InfoBubble の本文での Markdown 拡張、相対リンク・画像パス、HTML・URL のサニタイズ方針。
-- `else if` を入れるか。
-- `RasterLayer` の帰属表示（`attributionRules`）の書き方。
+- InfoBubble の本文で使える Markdown 拡張（表など）の範囲と、相対リンク・画像パスの解決（Astro のアセット処理との整合）。
+- 帰属表示の提案（上の「帰属表示」）の確認。
 - 地図ビューの他のプロパティ（`mapDesignType`、UI 設定、カメラ制限など）を v1 にどこまで入れるか。
-- 一括の要素・拡張を v2 でどう書くか（例: `GeoJSONLayer { source = "./route.geojson" }`）。
+
+## 保留
+
+- 一括の要素（`Markers` など）・大量データ・拡張（GeoJSON・KML・クラスタリングなど）の書き方（2026-12-29 保留）。
+  例: `GeoJSONLayer { source = "./route.geojson" }`。当面はいまの部品とスクリプトで書く。
