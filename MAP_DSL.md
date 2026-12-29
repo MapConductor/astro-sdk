@@ -121,7 +121,7 @@ MapLibreMapView(
 
 | 要素 | プロパティ（Android と同じ名前） | イベント |
 |---|---|---|
-| `MapLibreMapView`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition`（その他は未決） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMove` / `onCameraMoveEnd` / `onMapLoaded` |
+| `MapLibreMapView`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition`（その他は未決） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMoveEnd` / `onMapLoaded` |
 | `Marker` | `id` `position` `zIndex` `clickable` `draggable` `icon` `animation` | `onClick` / `onDragStart` / `onDrag` / `onDragEnd` / `onAnimateStart` / `onAnimateEnd` |
 | `Circle` | `id` `center` `radiusMeters` `strokeColor` `strokeWidth` `fillColor` `zIndex` `geodesic` `clickable` | `onClick` |
 | `Polyline` | `id` `points`（または `bounds`） `strokeColor` `strokeWidth` `geodesic` `clickable` `zIndex` | `onClick` |
@@ -138,7 +138,8 @@ MapLibreMapView(
 - InfoBubble の `contentPadding` / `cornerRadius` / `tailSize` は DSL では公開しない。同じ原則により、
   `bubbleColor` / `borderColor` / `borderWidth` も公開せず、装飾はホスト側に委ねる。
 - `GroundImage` の `tileSize` は公開しない。
-- `animation` と `onAnimate*` は元案に合わせて表に残したが、読み物としての用途を考え、v1 で必要かは未決。
+- 地図ビューの `onCameraMove` は入れない。カメラが動く間 1 秒に約 60 回呼ばれ、そこで `var` に代入すると毎フレーム評価し直すことになる。地図を読むための操作にも当たらない。動き終わりの `onCameraMoveEnd` を使う。
+- `animation`（`MarkerAnimation.Drop` / `MarkerAnimation.Bounce`）と `onAnimateStart` / `onAnimateEnd` は v1 に入れる。場所に目を向けさせる表現として使え、実装も SDK の既存の仕組みに渡すだけで済む。
 
 ## InfoBubble と Markdown
 
@@ -180,8 +181,10 @@ MapLibreMapView {
 - リンクや画像の相対パスは、地図を記述している Markdown ドキュメントと同じ基準で解決する方針。
   Astro のアセット処理との整合性は実装時に検証する。
 - 本文と吹き出しの装飾はサイトのテーマ、CSS、および SDK の既定値に委ねる。
-- Markdown の構造と意図した改行を保持する。共通の字下げの除去、本文中の波括弧やコードフェンスと
-  DSL の終端 `{ }` を区別する具体的な構文規則は未決。
+- Markdown の構造と意図した改行を保持する。
+- **本文の終わり**: `content {` の行と同じ字下げで `}` だけが書かれた行が来たら、そこで本文が終わる。本文の中の `{` / `}` や、深い字下げの `}` は本文の一部として扱う。
+- **字下げ**: 本文の各行から、終わりの `}` の行の字下げ＋ 4 文字分（1 段）を取り除く。それより浅い行は、あるだけ取り除く。
+- **本文にコードブロックを書くとき**: 外側の ```` ```mapconductor ```` と同じ 3 つのバッククォートを本文で使うと、外側のブロックがそこで閉じる（DSL ではなく Markdown の仕様）。本文にコードブロックを書くときは、外側を 4 つ以上のバッククォート（```` ````mapconductor ````）で囲む。
 
 ## 値の書き方
 
@@ -197,11 +200,13 @@ MapLibreMapView {
 | 色 | `Color(0x333366FF)` / `Color.Red` | `"#3366ff33"`（`#rrggbb` / `#rrggbbaa`） |
 | 長さ `Dp` | `4.dp` | `4.dp` |
 | 列挙 | `MarkerAnimation.Drop` | `MarkerAnimation.Drop` |
+| タイルの出どころ `RasterLayerSource` | `RasterLayerSource.UrlTemplate(template = "https://…/{z}/{x}/{y}.png", tileSize = 256)` | 同じ書き方。`UrlTemplate(template, tileSize, minZoom, maxZoom, scheme)` / `TileJson(url)` / `ArcGisService(serviceUrl)`。`scheme` は `TileScheme.XYZ` / `TileScheme.TMS` |
 | 値のオブジェクト | `MapCameraPosition(position = …, zoom = 15.0)`、`DefaultMarkerIcon(label = "城")` | 同じ書き方（名前付き引数だけ） |
 | state を渡す | `InfoBubble(marker = castleState)` | `marker = selectedMarker`（state を持つ var）または `marker = "castle"`（id） |
 
 - 値のオブジェクト（`MapCameraPosition` / `DefaultMarkerIcon` / `GeoRectBounds` など）は、astro-sdk の codec が
   いまサーバからブラウザへ渡せるものと同じ範囲。引数名は Android と同じ。
+- `RasterLayerSource.UrlTemplate` の `tileSize` は描画の内部設定ではなく、タイルの出どころが決める値（配信されるタイルの大きさ）なので書ける。`attributionRules` は v1 では書けない（帰属表示の書き方は未決）。
 - state が来るべき所に文字列を書いたら、その id の要素の state を指す（いまの `<InfoBubble marker="castle">` と同じ）。
 
 ## 文
@@ -251,9 +256,8 @@ Compose の content と同じ考え方。
    評価結果内の並び順ではなく、宣言位置を基準とすることで `if` による挿入・削除で他の要素の ID がずれることを避ける。
    `if` で出し入れする要素は必要に応じて、イベントやスクリプトから ID で参照する要素には明示的に `id` を書く。
 5. **イベントの引数は Android の型と同じ。** `Marker` の `onClick` は MarkerState、`onMapClick` は座標。
+6. **`cameraPosition` は初期値だけ。** Android でも `rememberMapLibreMapViewState(cameraPosition = …)` に渡す初期値で、描き直しのたびに当て直されない。DSL も最初の評価でだけ使い、評価し直しても当て直さない。選択の切り替えなどでカメラが初期位置に戻ることはない。
 
-実装時の注意：地図ビューの再評価で、選択状態の変更などカメラと無関係な操作をした際に、カメラが初期位置へ戻らないようにする。
-初期カメラと明示的に更新された `cameraPosition` の適用規則は未決。
 また、イベントで State のプロパティを直接変更しても、次の再評価で宣言中の値によって上書きされる場合がある。
 再評価後も変更を持続させる必要がある場合は、そのプロパティを `var` に結び付ける。
 
@@ -270,7 +274,8 @@ Compose の content と同じ考え方。
   アクセスを許可しない。InfoBubble の Markdown も HTML・URL の扱いを検証し、CMS 等の信頼できない入力から
   任意コードが実行されないようにする（HTML の許可範囲・サニタイズ方針は実装時に確定する）。
 - **実行時の誤り**（`null` のプロパティを読んだ等）はコンソールに出し、そのイベントの残りの処理を中断する。
-  地図は止めない。イベント内ですでに行われた変更をどう扱うか（部分適用・ロールバック等）は未決。
+  地図は止めない。誤りの前に行われた代入は取り消さず、そのあと 1 回だけ評価し直す（Kotlin でラムダの途中で例外が
+  起きたときと同じ。取り消しの仕組みは持たない）。
 
 ## スクリプトとの接点
 
@@ -283,11 +288,8 @@ Compose の content と同じ考え方。
 - コードブロックの言語名（`mapconductor` / `map` / `mc`）。
 - 座標に `GeoPoint(36.238, 137.969)` の書き方も許すか（Android と同じ見た目になるが、書き方が 2 つになる）。
 - 色に Android の名前（`Color.Red`）も許すか。
-- `content { … }` の中の Markdown の字下げ・終端の扱い（共通の字下げを除去し、本文内の波括弧やコードフェンスを区別する規則）。
 - InfoBubble の本文での Markdown 拡張、相対リンク・画像パス、HTML・URL のサニタイズ方針。
 - `else if` を入れるか。
+- `RasterLayer` の帰属表示（`attributionRules`）の書き方。
 - 地図ビューの他のプロパティ（`mapDesignType`、UI 設定、カメラ制限など）を v1 にどこまで入れるか。
-- マーカーの `animation` / `onAnimateStart` / `onAnimateEnd` を v1 に残すか。情報伝達に必要な範囲を基準に判断する。
-- 初期カメラと再評価時の `cameraPosition` の適用規則。
-- イベントの実行時エラーが発生した場合、実行済みの変更をどう扱うか。
 - 一括の要素・拡張を v2 でどう書くか（例: `GeoJSONLayer { source = "./route.geojson" }`）。
