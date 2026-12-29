@@ -11,19 +11,20 @@
  * - Turns ```mapconductor blocks in Markdown into maps (MAP_DSL.md), with the
  *   map views of the provider packages installed (or those given as `mapViews`).
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { AstroIntegration } from 'astro';
-import { remarkMapConductor, satteriMapConductor, type MdNode } from './dsl/remark';
+import { remarkMapConductor, satteriMapConductor, type MapConductorPluginOptions, type MdNode } from './dsl/remark';
 import { DSL_SCRIPT_TYPE } from './dsl/constants';
-import type { MapViewDefinition } from './dsl/schema';
+import type { DslModule, ElementDef, MapViewDefinition } from './dsl/schema';
 
 const SW_PATH = '/tile-sw.js';
-
-/** Provider packages whose `dsl` entry describes their map views. */
-const PROVIDER_DSL_MODULES = ['@mapconductor/astro-for-maplibre/dsl'];
+/** Where the files ```mapconductor blocks name (`asset` values) are served. */
+const ASSET_DIR = '_mapconductor';
 
 function tileServiceWorkerFile(): string {
   const require = createRequire(import.meta.url);
@@ -33,6 +34,13 @@ function tileServiceWorkerFile(): string {
 export interface MapConductorOptions {
   /** The map views ```mapconductor blocks can use. Default: those of the provider packages installed. */
   mapViews?: MapViewDefinition[];
+  /** The extension elements they can use. Default: those of the extension packages installed. */
+  elements?: Record<string, ElementDef>;
+}
+
+interface Detected {
+  mapViews: MapViewDefinition[];
+  elements: Record<string, ElementDef>;
 }
 
 interface MarkdownProcessorConfig {
@@ -56,7 +64,7 @@ async function loadSatteri(): Promise<{ markdownToMdast(text: string, options: o
 /** Registers the ```mapconductor plugin with the page's Markdown processor. */
 async function registerMarkdownPlugin(
   processor: MarkdownProcessorConfig | undefined,
-  mapViews: MapViewDefinition[],
+  plugin: MapConductorPluginOptions,
   updateConfig: (config: object) => unknown,
 ): Promise<void> {
   if (processor?.name === 'satteri' && processor.options) {
@@ -64,38 +72,101 @@ async function registerMarkdownPlugin(
     const features = { gfm: true, smartPunctuation: true, ...processor.options.features };
     const markdown = (text: string) => satteri.markdownToMdast(text, { features, position: false }).children ?? [];
     // The processor reads its options when it renders, so adding the plugin here is enough.
-    processor.options.mdastPlugins = [...(processor.options.mdastPlugins ?? []), satteriMapConductor({ mapViews }, markdown)];
+    processor.options.mdastPlugins = [...(processor.options.mdastPlugins ?? []), satteriMapConductor(plugin, markdown)];
     return;
   }
-  updateConfig({ markdown: { remarkPlugins: [[remarkMapConductor, { mapViews }]] } });
+  updateConfig({ markdown: { remarkPlugins: [[remarkMapConductor, plugin]] } });
 }
 
-async function installedMapViews(): Promise<MapViewDefinition[]> {
-  const found: MapViewDefinition[] = [];
-  for (const id of PROVIDER_DSL_MODULES) {
-    try {
-      const mod = (await import(/* @vite-ignore */ id)) as { default?: MapViewDefinition[] };
-      found.push(...(mod.default ?? []));
-    } catch (e) {
-      const code = (e as { code?: string }).code;
-      const missing = code === 'ERR_MODULE_NOT_FOUND' || code === 'MODULE_NOT_FOUND' || /Cannot find (module|package)/.test(String(e));
-      // Not installed is fine; a package that is installed and fails to load is worth saying.
-      if (!missing) console.warn(`[@mapconductor/astro-sdk] ${id} could not be loaded:`, e);
-    }
+/** `name`'s package.json, looked up through node_modules from `from` up (packages need not export it). */
+function packageJsonOf(name: string, from: string): { dir: string; json: Record<string, unknown> } | null {
+  for (let dir = from; ; dir = dirname(dir)) {
+    const file = join(dir, 'node_modules', name, 'package.json');
+    if (existsSync(file)) return { dir: dirname(file), json: JSON.parse(readFileSync(file, 'utf8')) };
+    if (dirname(dir) === dir) return null;
   }
+}
+
+/**
+ * The `dsl` entries of the project's dependencies: every package whose
+ * package.json says `"mapconductor": { "dsl": "./dsl" }` (a provider's map
+ * views, an extension's elements, or another party's).
+ */
+async function installedDslModules(root: string): Promise<Detected> {
+  const found: Detected = { mapViews: [], elements: {} };
+  let project: Record<string, Record<string, string> | undefined>;
+  try {
+    project = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  } catch {
+    return found;
+  }
+  const ids: string[] = [];
+  for (const name of Object.keys({ ...project.dependencies, ...project.devDependencies })) {
+    const entry = (packageJsonOf(name, root)?.json.mapconductor as { dsl?: string } | undefined)?.dsl;
+    if (entry) ids.push(`${name}/${entry.replace(/^\.\//, '')}`);
+  }
+  // All started before the first await: the module runner closes soon after astro.config is loaded.
+  const loaded = await Promise.allSettled(ids.map((id) => import(/* @vite-ignore */ id) as Promise<{ default?: DslModule | MapViewDefinition[] }>));
+  loaded.forEach((result, i) => {
+    const id = ids[i];
+    if (result.status === 'rejected') {
+      console.warn(`[@mapconductor/astro-sdk] ${id} could not be loaded:`, result.reason);
+      return;
+    }
+    const mod = result.value;
+    const dsl: DslModule = Array.isArray(mod.default) ? { mapViews: mod.default } : (mod.default ?? {});
+    found.mapViews.push(...(dsl.mapViews ?? []));
+    for (const [element, def] of Object.entries(dsl.elements ?? {})) {
+      if (element in found.elements) console.warn(`[@mapconductor/astro-sdk] ${element} is defined by two packages; ${id} is used`);
+      found.elements[element] = def;
+    }
+  });
   return found;
 }
 
+const CONTENT_TYPES: Record<string, string> = {
+  '.geojson': 'application/geo+json',
+  '.json': 'application/json',
+  '.kml': 'application/vnd.google-earth.kml+xml',
+  '.kmz': 'application/vnd.google-earth.kmz',
+  '.csv': 'text/csv',
+  '.pmtiles': 'application/octet-stream',
+};
+
+/** The files blocks name, served at /_mapconductor/<hash>/<name> (dev) and written there (build). */
+class Assets {
+  /** Path under the site -> the file. */
+  readonly files = new Map<string, string>();
+  base = '/';
+
+  resolve(path: string, documentPath: string | undefined): string {
+    if (/^https?:\/\//i.test(path) || path.startsWith('/')) return path;
+    if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(path)) throw new Error(`"${path}": a file is a path relative to the document or an http(s) URL`);
+    if (!documentPath) throw new Error(`"${path}": a relative path needs the document's location`);
+    const file = resolve(dirname(documentPath), path);
+    if (!existsSync(file) || !statSync(file).isFile()) throw new Error(`"${path}": no such file (${file})`);
+    const hash = createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+    const served = `${ASSET_DIR}/${hash}/${basename(file)}`;
+    this.files.set(served, file);
+    return `${this.base}${served}`;
+  }
+}
 /**
  * The page script: on a page with a ```mapconductor map, loads the elements,
  * the provider's map element and (for a map with vars or events) the
  * interpreter. Other pages load nothing more.
  */
-function loaderScript(mapViews: readonly MapViewDefinition[]): string {
-  const providers = mapViews
-    .map((m) => `  if (document.querySelector(${JSON.stringify(m.tag)})) import(${JSON.stringify(m.client)});`)
+function loaderScript(detected: Detected): string {
+  const clients = new Map<string, string>(); // tag -> module
+  for (const m of detected.mapViews) clients.set(m.tag, m.client);
+  for (const def of Object.values(detected.elements)) if (def.client) clients.set(def.tag, def.client);
+  // A block with vars adds elements later: the interpreter's map carries them in its script.
+  const providers = [...clients]
+    .map(([tag, client]) => `  if (document.querySelector(${JSON.stringify(tag)}) || hasScriptFor(${JSON.stringify(tag)})) import(${JSON.stringify(client)});`)
     .join('\n');
   return `
+const hasScriptFor = (tag) => [...document.querySelectorAll('script[type="${DSL_SCRIPT_TYPE}"]')]
+  .some((s) => s.textContent.includes('"tag":' + JSON.stringify(tag)));
 const run = () => {
   if (!document.querySelector('[data-mc-dsl-map]')) return;
   import('@mapconductor/astro-sdk/client');
@@ -111,24 +182,48 @@ document.addEventListener('astro:page-load', run);
 
 export default function mapconductor(options: MapConductorOptions = {}): AstroIntegration {
   // Started now, while astro.config is being loaded: the module runner that can
-  // load the provider packages (TypeScript sources) is closed by the time the hooks run.
-  const detected = options.mapViews ? Promise.resolve(options.mapViews) : installedMapViews();
+  // load the packages' `dsl` entries (TypeScript sources) is closed by the time the hooks run.
+  const detected: Promise<Detected> =
+    options.mapViews && options.elements
+      ? Promise.resolve({ mapViews: options.mapViews, elements: options.elements })
+      : installedDslModules(process.cwd()).then((found) => ({
+          mapViews: options.mapViews ?? found.mapViews,
+          elements: options.elements ?? found.elements,
+        }));
+  const assets = new Assets();
   return {
     name: '@mapconductor/astro-sdk',
     hooks: {
       'astro:config:setup': async ({ config, updateConfig, injectScript }) => {
-        const mapViews = await detected;
-        await registerMarkdownPlugin(config.markdown.processor as MarkdownProcessorConfig | undefined, mapViews, updateConfig);
-        injectScript('page', loaderScript(mapViews));
+        const found = await detected;
+        assets.base = config.base.endsWith('/') ? config.base : `${config.base}/`;
+        const plugin: MapConductorPluginOptions = {
+          mapViews: found.mapViews,
+          elements: found.elements,
+          resolveAsset: (path, documentPath) => assets.resolve(path, documentPath),
+        };
+        await registerMarkdownPlugin(config.markdown.processor as MarkdownProcessorConfig | undefined, plugin, updateConfig);
+        injectScript('page', loaderScript(found));
       },
       'astro:server:setup': ({ server }) => {
         server.middlewares.use(SW_PATH, async (_req, res) => {
           res.setHeader('Content-Type', 'text/javascript');
           res.end(await readFile(tileServiceWorkerFile()));
         });
+        server.middlewares.use(`/${ASSET_DIR}/`, async (req, res, next) => {
+          const file = assets.files.get(`${ASSET_DIR}${decodeURIComponent((req.url ?? '').split('?')[0])}`);
+          if (!file) return next();
+          res.setHeader('Content-Type', CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream');
+          res.end(await readFile(file));
+        });
       },
       'astro:build:done': async ({ dir }) => {
-        await writeFile(join(fileURLToPath(dir), SW_PATH.slice(1)), await readFile(tileServiceWorkerFile()));
+        const out = fileURLToPath(dir);
+        await writeFile(join(out, SW_PATH.slice(1)), await readFile(tileServiceWorkerFile()));
+        for (const [served, file] of assets.files) {
+          await mkdir(dirname(join(out, served)), { recursive: true });
+          await copyFile(file, join(out, served));
+        }
       },
     },
   };

@@ -8,6 +8,7 @@
     "./client": "./src/client.ts",
     "./dsl": "./src/dsl.ts"
   },
+  "mapconductor": { "dsl": "./dsl" },
   "files": [
     "src"
   ],

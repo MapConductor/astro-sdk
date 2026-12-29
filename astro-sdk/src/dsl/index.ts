@@ -8,4 +8,4 @@ export { remarkMapConductor, satteriMapConductor, buildMap, DSL_LANG, DSL_SCRIPT
 export { checkProgram, renderChildren, renderMapView, initVars, mapViewOf, isInteractive } from './evaluate';
 export { inlineMarkdownToHtml, isAllowedUrl } from './markdown';
 export { MapDslError, type Program } from './ast';
-export type { MapViewDefinition } from './schema';
+export type { DslModule, ElementDef, EventArg, MapViewDefinition, ValueType } from './schema';

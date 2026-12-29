@@ -25,7 +25,14 @@ export type ValueType =
   | 'markerRef'
   | 'tileScheme'
   | 'attributionRules'
-  | 'inlineMarkdown';
+  | 'inlineMarkdown'
+  /** A color as an 0xAARRGGBB number (what Android's `Int` colors are; extensions use it). */
+  | 'argb'
+  /**
+   * A data file: a URL, or a path relative to the Markdown document, which the
+   * build serves as a file of the site. Written as a string literal.
+   */
+  | 'asset';
 
 /** What an event hands its handler. */
 export type EventArg = 'state' | 'point' | 'camera' | 'none';
@@ -42,6 +49,24 @@ export interface ElementDef {
   content?: boolean;
   /** DSL name -> the element's params key, where they differ. */
   paramName?: Record<string, string>;
+  /** The module that defines `tag` in the browser (an extension's element; the core's are always loaded). */
+  client?: string;
+  /**
+   * False when the element reads its params once (most extension layers): the
+   * interpreter then replaces it when they change, rather than setting them.
+   */
+  liveParams?: boolean;
+}
+
+/**
+ * What a package's `dsl` entry exports as default (found through the
+ * `"mapconductor": { "dsl": "./dsl" }` field of its package.json): its map
+ * views, its elements, or both. Data only: no function of a package runs
+ * while a block is evaluated.
+ */
+export interface DslModule {
+  mapViews?: MapViewDefinition[];
+  elements?: Record<string, ElementDef>;
 }
 
 /** A map view a provider package offers (see astro-for-maplibre's `dsl` entry). */

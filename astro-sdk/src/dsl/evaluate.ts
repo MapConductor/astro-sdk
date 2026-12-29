@@ -61,7 +61,13 @@ export interface EvalContext {
   mapView: MapViewDefinition | null;
   vars: Map<string, Value>;
   states?: StateAccess;
+  /** The elements a block can use: the core's and the extensions'. Default: the core's. */
+  elements?: Record<string, ElementDef>;
+  /** `asset` values -> the URL the element gets (build time). Default: as written. */
+  resolveAsset?: (path: string, pos: Pos) => string;
 }
+
+const elementsOf = (ctx: EvalContext): Record<string, ElementDef> => ctx.elements ?? ELEMENTS;
 
 interface Scope {
   ctx: EvalContext;
@@ -171,7 +177,7 @@ function readProp(value: Value, prop: string, scope: Scope, pos: Pos): Value {
     const def = CTORS[value.name];
     if (def && prop in def.args) return value.args[prop] ?? null;
   } else if (isK(value, 'state')) {
-    const def = ELEMENTS[value.kind];
+    const def = elementsOf(scope.ctx)[value.kind];
     if (prop === 'id') return value.id;
     if (def && prop in def.props && scope.ctx.states) return scope.ctx.states.read(value.kind, value.ref, prop);
   }
@@ -302,6 +308,15 @@ export function toParam(v: Value, type: ValueType, pos: Pos, ctx: EvalContext): 
       if (!isK(v, 'enum') || v.ns !== designs.namespace) return bad(`${designs.namespace}.…`);
       return designs.values[v.name];
     }
+    case 'argb': {
+      const css = isK(v, 'color') ? v.css : typeof v === 'string' && HEX_COLOR.test(v) ? v : bad('a color: "#rrggbb", "#rrggbbaa" or Color.Red');
+      const hex = css.slice(1);
+      const alpha = hex.length === 8 ? hex.slice(6) : 'ff';
+      return parseInt(alpha + hex.slice(0, 6), 16) >>> 0;
+    }
+    case 'asset':
+      if (typeof v !== 'string') return bad('a file: a URL or a path relative to the document, as a string');
+      return ctx.resolveAsset ? ctx.resolveAsset(v, pos) : v;
     case 'markerRef':
       if (typeof v === 'string') return v;
       if (isK(v, 'state') && v.kind === 'Marker') return v.id;
@@ -398,7 +413,7 @@ function condition(e: Expr, scope: Scope): boolean {
 }
 
 function renderElement(node: ElementNode, scope: Scope): Rendered | null {
-  const def = ELEMENTS[node.name];
+  const def = elementsOf(scope.ctx)[node.name];
   const params: Record<string, unknown> = {};
   let key = `${scope.ctx.mapId}-${node.nid}`;
   const given = new Set<string>();
@@ -462,7 +477,7 @@ export function runHandler(event: Event, arg: Value | undefined, ctx: EvalContex
       if (rest.length > 1) throw new MapDslError('Only a property of a state can be assigned (marker.position = …)', s.pos);
       const base = resolveRef([head], scope, s.pos);
       if (!isK(base, 'state')) throw new MapDslError(`${describeValue(base)} has no property to assign`, s.pos);
-      const def = ELEMENTS[base.kind];
+      const def = elementsOf(ctx)[base.kind];
       const prop = rest[0];
       if (!def || prop === 'id' || !(prop in def.props)) {
         throw new MapDslError(`${base.kind} has no property "${prop}" to assign${hint(prop, Object.keys(def?.props ?? {}))}`, s.pos);
@@ -493,9 +508,13 @@ export function isInteractive(program: Program): boolean {
  * property whose value is written as a literal. Run at build time, so that a
  * mistake stops the build with its line rather than failing in a reader's browser.
  */
-export function checkProgram(program: Program, mapView: MapViewDefinition): void {
+export function checkProgram(
+  program: Program,
+  mapView: MapViewDefinition,
+  options: Pick<EvalContext, 'elements' | 'resolveAsset'> = {},
+): void {
   const root = program.root;
-  const ctx: EvalContext = { mapId: 'check', mapView, vars: new Map() };
+  const ctx: EvalContext = { mapId: 'check', mapView, vars: new Map(), ...options };
   const varNames = new Set(root.vars.map((v) => v.name));
   const seenVars = new Set<string>();
   for (const v of root.vars) {
@@ -520,9 +539,10 @@ export function checkProgram(program: Program, mapView: MapViewDefinition): void
 }
 
 function checkElement(node: ElementNode, varNames: Set<string>, ctx: EvalContext, mapView: MapViewDefinition): void {
-  const def: ElementDef | undefined = ELEMENTS[node.name];
+  const elements = elementsOf(ctx);
+  const def: ElementDef | undefined = elements[node.name];
   if (!def) {
-    const extra = node.name === mapView.name ? ' (a map view is the outermost block only)' : hint(node.name, Object.keys(ELEMENTS));
+    const extra = node.name === mapView.name ? ' (a map view is the outermost block only)' : hint(node.name, Object.keys(elements));
     throw new MapDslError(`Unknown element ${node.name}${extra}`, node.pos);
   }
   if (node.children.length) {
@@ -550,6 +570,9 @@ function checkBlock(
     if (seen.has(prop.name)) throw new MapDslError(`${prop.name} is given twice`, prop.pos);
     seen.add(prop.name);
     const usesVars = checkExpr(prop.value, varNames, new Set(), ctx);
+    if (props[prop.name] === 'asset' && prop.value.t !== 'str') {
+      throw new MapDslError(`${prop.name} is a file, written as a string ("./data.geojson" or a URL)`, prop.pos);
+    }
     if (!usesVars) toParam(evalExpr(prop.value, { ctx, locals: new Map() }), props[prop.name], prop.pos, ctx);
   }
   for (const event of node.events) {
@@ -587,7 +610,7 @@ function checkHandler(
       if (rest.length > 1) throw new MapDslError('Only a property of a state can be assigned (marker.position = …)', s.pos);
       if (!locals.has(head) && !varNames.has(head)) throw new MapDslError(`Unknown name "${head}"`, s.pos);
       if (head === param && paramKind) {
-        const def = ELEMENTS[paramKind];
+        const def = elementsOf(ctx)[paramKind];
         if (rest[0] === 'id' || !(rest[0] in def.props)) {
           throw new MapDslError(`${paramKind} has no property "${rest[0]}" to assign${hint(rest[0], Object.keys(def.props))}`, s.pos);
         }

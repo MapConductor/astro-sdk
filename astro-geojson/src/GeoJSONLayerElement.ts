@@ -9,6 +9,7 @@ import {
 import {
   GeoJSONDefaults,
   GeoJSONFeatureState,
+  GeoJSONParser,
   GeoJSONLayerState,
   GeoJSONTileRenderer,
   type GeoJSONFeatureData,
@@ -25,6 +26,8 @@ import {
 /** What `<GeoJSONLayer>` writes: react-geojson / vue-geojson's props, the layer style as initial state. */
 export interface GeoJSONLayerParams {
   features?: GeoJSONFeatureData[];
+  /** A GeoJSON file to fetch and parse, when `features` is not given (a ```mapconductor block's `source`). */
+  source?: string;
   tileSize?: number;
   trackFeatureUpdates?: boolean;
   opacity?: number;
@@ -78,10 +81,13 @@ export class GeoJSONLayerElement extends MapLayerElement<GeoJSONLayerParams> {
   private shown = false;
   private unsubscribe: (() => void) | null = null;
   private dynamicFeatures: ReadonlyMap<string, GeoJSONFeatureState> = new Map();
+  /** The features of `params.source`, once fetched. */
+  private sourceFeatures: { url: string; features: GeoJSONFeatureData[] } | null = null;
+  private sourceLoading: string | null = null;
 
   get state(): GeoJSONLayerState {
     if (!this.layerState) {
-      const { features: _f, tileSize: _t, trackFeatureUpdates: _u, ...style } = this.params;
+      const { features: _f, source: _s, tileSize: _t, trackFeatureUpdates: _u, ...style } = this.params;
       this.layerState = new GeoJSONLayerState(style);
     }
     return this.layerState;
@@ -93,10 +99,42 @@ export class GeoJSONLayerElement extends MapLayerElement<GeoJSONLayerParams> {
     this.refresh();
   }
 
-  get features(): GeoJSONFeatureData[] { return this.featureData ?? this.params.features ?? EMPTY; }
+  get features(): GeoJSONFeatureData[] {
+    if (this.featureData) return this.featureData;
+    if (this.params.features) return this.params.features;
+    const url = this.params.source;
+    if (!url) return EMPTY;
+    if (this.sourceFeatures?.url === url) return this.sourceFeatures.features;
+    this.loadSource(url);
+    return EMPTY;
+  }
   set features(next: GeoJSONFeatureData[]) {
     this.featureData = next;
     this.refresh();
+  }
+
+  private loadSource(url: string): void {
+    if (this.sourceLoading === url) return;
+    this.sourceLoading = url;
+    this.layerState?.onLoadStart?.();
+    void fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+        return res.text();
+      })
+      .then((text) => {
+        if (this.sourceLoading !== url) return;
+        this.sourceFeatures = { url, features: GeoJSONParser.parseFeatures(text) };
+        this.layerState?.onLoadComplete?.(null);
+        this.refresh();
+      })
+      .catch((e: unknown) => {
+        console.error('MapConductor: GeoJSONLayer source', e);
+        this.layerState?.onLoadComplete?.(e instanceof Error ? e : new Error(String(e)));
+      })
+      .finally(() => {
+        if (this.sourceLoading === url) this.sourceLoading = null;
+      });
   }
 
   private get tileSize(): number { return this.params.tileSize ?? GeoJSONDefaults.DEFAULT_TILE_SIZE; }

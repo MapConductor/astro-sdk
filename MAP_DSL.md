@@ -133,8 +133,8 @@ MapLibreMapView(
 | `InfoBubble` | `marker` または `position`、`content { … }` | — |
 
 - `extra` は v1 では書けない（スクリプトで state に入れる）。
-- 一括の要素（`Markers` など）と拡張（GeoJSON・KML・クラスタリングなど）は v1 に入れない。データを大量に
-  載せるページはいまの部品とスクリプトで書く。
+- 一括の要素（`Markers` など）は v1 に入れない。データを大量に載せるページはいまの部品とスクリプトで書く。
+- 拡張（GeoJSON・KML・クラスタリングなど）の要素は、各拡張パッケージが持つ（「拡張パッケージ」の節）。
 - `Marker` に `content`（吹き出し以外の中身）は無い。吹き出しの中身だけが Markdown。
 - 地図ビューの設定は v1 では `cameraPosition` と `mapDesign`（例: `MapLibreDesign.OsmBrightJa`）だけ（2026-12-29 決定）。UI 設定・カメラ制限・タイリングなどは入れない。`mapDesign` も `cameraPosition` と同じく初期値で、評価し直しても当て直さない。
 - InfoBubble の `contentPadding` / `cornerRadius` / `tailSize` は DSL では公開しない。同じ原則により、
@@ -324,6 +324,37 @@ MapLibreMapView {
   書かれた HTML をそのまま流さない。
 - 地図全体に付ける帰属表示（タイルの出どころに結び付かないもの）は v1 では入れない。出典の文章は地図の外の本文に書く。
 
+## 拡張パッケージ（2026-12-30 決定）
+
+```mapconductor
+GeoJSONLayer {
+    source = "./dsl-assets/dubai.geojson"
+    fillColor = "#3bb2d07f"
+    strokeColor = "#1d7082"
+    strokeWidth = 2
+}
+```
+
+- **定義は各パッケージが持つ。** core（astro-sdk）は文法・インタプリタ・値の型・見つけ方・ファイルの扱いだけを持ち、
+  拡張の要素は知らない。パッケージは `./dsl` を公開し、default export で `DslModule`
+  （`{ mapViews?, elements? }`）を出す。地図ビューのプロバイダ（astro-for-maplibre）も同じ形。
+- **見つけ方**: プロジェクトの `package.json` の依存のうち、自分の `package.json` に
+  `"mapconductor": { "dsl": "./dsl" }` と書いたパッケージ。利用者は astro.config に何も足さない。第三者の拡張も同じ。
+  `mapconductor({ mapViews, elements })` で明示もできる。
+- **定義はデータだけ**（要素名・タグ・ブラウザで読み込むモジュール・プロパティと型・イベント）。拡張の関数は評価中に
+  動かない。プロパティの型は core の型から選び、足りなければ core に足す。ブラウザには、ブロックが使う拡張の定義
+  （データ）だけを構文木と一緒に渡す。
+- **名前は Android に揃える**（`GeoJSONLayer`、`KMLLayer`、`HeatmapOverlay`、`MarkerClusterGroup` …）。
+  ただし `source` は DSL の名前: Android は解析済みの `features` を渡すが、文書は隣のファイル（か URL）を名指しする。
+- 拡張が使う core の型:
+  - `argb`: 色を Android の `Int` と同じ 0xAARRGGBB の数にする（書き方は他の色と同じ `"#rrggbbaa"` / `Color.Red`）。
+  - `asset`: ファイル。文字列で直に書く（`var` は不可）。相対パスはドキュメントの場所から解決し、
+    `/_mapconductor/<内容のハッシュ>/<名前>` として配る（dev はミドルウェア、ビルドは出力にコピー）。
+    無いファイルはビルドが行番号つきで止まる。`http(s)://` と `/` で始まるパスはそのまま。
+- params を一度だけ読む要素（拡張のレイヤーの多く）は定義に `liveParams: false` と書く。`var` で値が変わると、
+  インタプリタは params を差し替えるのでなく要素を作り直す。
+- まだ: 子要素を持つ要素（`MarkerClusterGroup { Marker { … } }`）、拡張のイベント（GeoJSON の `onClick` など）。
+
 ## スクリプトとの接点
 
 - 要素の state は今まで通り `getMarkerState("castle")` などで取れる。
@@ -341,6 +372,7 @@ MapLibreMapView {
 | `astro-sdk/src/client/dsl.ts` | ブラウザのインタプリタ。`var` かイベントのある地図だけで読み込む |
 | `astro-sdk/src/integration.ts` | Markdown 処理への登録と、地図のあるページだけで要素を読み込むページスクリプト |
 | `astro-for-maplibre/src/dsl.ts` | `MapLibreMapView` / `MapLibreMapView2D` と `MapLibreDesign.*` の定義。integration が自動で見つける |
+| `astro-geojson/src/dsl.ts` | `GeoJSONLayer` の定義（拡張の最初の 1 本）。要素は `source` を fetch して解析する |
 
 - **ビルド時**: 最初の状態の地図を、`.astro` コンポーネントと同じ `<mc-*>` 要素として出す。吹き出しの本文はページの
   Markdown 処理（Sätteri）で解析してから HTML を許可リストで絞り（`html.ts`）、URL を絞って差し込む。画像はページの他の画像と
@@ -349,17 +381,19 @@ MapLibreMapView {
   イベントで `var` が変わったら評価し直し、`<mc-*>` 要素を足す・消す・params を差し替える（要素の sync が state を
   更新する。差し替えのたびに版番号を変えるので、ブロックに書いた値が state を上書きする）。
 - **動きのない地図**: 構文木もインタプリタも出さない。読み込むのは要素と地図だけ。
-- 確認: `npm test --workspace @mapconductor/astro-sdk`（11 本）、`examples/basic/src/pages/dev/dsl.md` と
-  `scripts/smoke-dsl.mjs`（17 項目: マーカーを押すと吹き出し、地図を押すと消える、カメラは戻らない、
+- 確認: `npm test --workspace @mapconductor/astro-sdk`（12 本）、`examples/basic/src/pages/dev/dsl.md`・`dsl-geojson.md` と
+  `scripts/smoke-dsl.mjs`（20 項目: マーカーを押すと吹き出し、地図を押すと消える、カメラは戻らない、
   許可した HTML は描かれ、それ以外のタグ・属性・URL は消え、余分な閉じタグは吹き出しの外に出ない、
-  危ないリンクは外れる、相対画像（Markdown と `<img>`）、帰属表示のリンク、動きのない地図に構文木が無い、console エラー 0）。
+  危ないリンクは外れる、相対画像（Markdown と `<img>`）、帰属表示のリンク、動きのない地図に構文木が無い、GeoJSON のファイルが配られて描かれる、色が 0xAARRGGBB、
+  `var` の変更で拡張の要素が作り直される、console エラー 0）。
 
 ### 実装で分かったこと
 
 - Astro 7 の既定の Markdown 処理は Sätteri（Rust）。remark プラグインは `@astrojs/markdown-remark` を入れないと
   動かないので、Sätteri の mdast プラグインとして登録する（`markdown.processor.options.mdastPlugins`）。
 - integration は Vite のモジュールランナーで読み込まれ、フックの時点ではランナーが閉じている。プロバイダの
-  `dsl` の読み込みは `mapconductor()` を呼んだ時点で始める。Sätteri（ネイティブ）は Node の `import()` で読む。
+  `dsl` の読み込みは `mapconductor()` を呼んだ時点で、すべて同時に始める（1 つ目を待ってから 2 つ目を始めると、
+  その間にランナーが閉じる）。Sätteri（ネイティブ）は Node の `import()` で読む。
 
 ## 未決
 
@@ -368,5 +402,4 @@ MapLibreMapView {
 
 ## 保留
 
-- 一括の要素（`Markers` など）・大量データ・拡張（GeoJSON・KML・クラスタリングなど）の書き方（2026-12-29 保留）。
-  例: `GeoJSONLayer { source = "./route.geojson" }`。当面はいまの部品とスクリプトで書く。
+- 一括の要素（`Markers` など）・大量データの書き方（2026-12-29 保留）。当面はいまの部品とスクリプトで書く。

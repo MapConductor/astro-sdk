@@ -1,10 +1,11 @@
 /**
  * `@mapconductor/astro-for-maplibre/dsl`: the map views of ```mapconductor
- * blocks (MAP_DSL.md). The astro-sdk integration finds this entry by itself.
+ * blocks (MAP_DSL.md). The astro-sdk integration finds this entry through the
+ * `mapconductor.dsl` field of package.json.
  * Imports js-for-maplibre's `./state` entry only: no maplibre-gl at build time.
  */
 import { MapLibreDesign } from '@mapconductor/js-for-maplibre/state';
-import type { MapViewDefinition } from '@mapconductor/astro-sdk/dsl';
+import type { DslModule, MapViewDefinition } from '@mapconductor/astro-sdk/dsl';
 
 /** `MapLibreDesign.OsmBrightJa` etc., as the map element's params carry them (the `MapLibreDesign` codec). */
 const designs: Record<string, unknown> = {};
@@ -21,4 +22,4 @@ export const mapLibreMapViews: MapViewDefinition[] = [
   { name: 'MapLibreMapView2D', tag: 'mc-maplibre-map-view-2d', client, designs: { namespace: 'MapLibreDesign', values: designs } },
 ];
 
-export default mapLibreMapViews;
+export default { mapViews: mapLibreMapViews } satisfies DslModule;

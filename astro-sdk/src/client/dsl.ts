@@ -23,7 +23,7 @@ import {
   type Value,
 } from '../dsl/evaluate';
 import { DSL_SCRIPT_TYPE } from '../dsl/constants';
-import { ELEMENTS, MAP_VIEW_EVENTS, type ValueType } from '../dsl/schema';
+import { ELEMENTS, MAP_VIEW_EVENTS, type ElementDef, type ValueType } from '../dsl/schema';
 import './index';
 
 type Json = Record<string, unknown>;
@@ -51,6 +51,11 @@ function fromJs(js: unknown, type: ValueType): Value {
       return { k: 'obj', name: 'GeoRectBounds', args: { southWest: fromJs(b.southWest, 'geo'), northEast: fromJs(b.northEast, 'geo') } };
     }
     case 'color': return { k: 'color', css: String(js) };
+    case 'argb': {
+      const n = Number(js) >>> 0;
+      const hex = (x: number) => x.toString(16).padStart(2, '0');
+      return { k: 'color', css: `#${hex((n >>> 16) & 255)}${hex((n >>> 8) & 255)}${hex(n & 255)}${hex(n >>> 24)}` };
+    }
     case 'animation': return { k: 'enum', ns: 'MarkerAnimation', name: String(js) };
     case 'string': case 'number': case 'int': case 'bool':
       return js as Value;
@@ -82,17 +87,20 @@ class MapScript {
   private readonly program: Program;
   private readonly map: HTMLElement;
   private revision = 0;
+  /** The params last given to an element that reads them once (liveParams: false). */
+  private readonly given = new WeakMap<HTMLElement, string>();
 
-  constructor(map: HTMLElement, mapId: string, program: Program) {
+  constructor(map: HTMLElement, mapId: string, program: Program, extensions: Record<string, ElementDef> = {}) {
     this.map = map;
     this.program = program;
+    const elements = { ...ELEMENTS, ...extensions };
     const states: StateAccess = {
-      read: (kind, state, prop) => fromJs((state as Json)[prop], ELEMENTS[kind].props[prop]),
+      read: (kind, state, prop) => fromJs((state as Json)[prop], elements[kind].props[prop]),
       write: (_kind, state, prop, value, type, pos) => {
         (state as Json)[prop] = toJs(value, type, pos, this.ctx);
       },
     };
-    this.ctx = { mapId, mapView: null, vars: new Map(), states };
+    this.ctx = { mapId, mapView: null, vars: new Map(), states, elements };
     initVars(program, this.ctx);
     for (const event of program.root.events) {
       const arg = MAP_VIEW_EVENTS[event.name];
@@ -126,7 +134,10 @@ class MapScript {
     for (const item of items) {
       let el = current.get(item.key);
       current.delete(item.key);
-      if (el && (el.localName !== item.tag || el.dataset.mcDslNid !== String(item.nid))) {
+      const once = this.ctx.elements?.[item.name]?.liveParams === false;
+      const paramsNow = JSON.stringify(item.params);
+      const stale = el && once && this.given.has(el) && this.given.get(el) !== paramsNow;
+      if (el && (el.localName !== item.tag || el.dataset.mcDslNid !== String(item.nid) || stale)) {
         el.remove();
         el = undefined;
       }
@@ -135,11 +146,12 @@ class MapScript {
       const params = JSON.stringify({ ...item.params, $rev: revision });
       if (!el) {
         el = this.create(item);
-        el.setAttribute('params', params);
+        el.setAttribute('params', once ? paramsNow : params);
         this.map.append(el);
-      } else {
+      } else if (!once) {
         el.setAttribute('params', params);
       }
+      if (once) this.given.set(el, paramsNow);
       this.wire(el, item);
     }
     for (const el of current.values()) el.remove();
@@ -182,12 +194,16 @@ export async function startMapScripts(root: ParentNode = document): Promise<void
   for (const script of root.querySelectorAll<HTMLScriptElement>(`script[type="${DSL_SCRIPT_TYPE}"]`)) {
     if (started.has(script)) continue;
     started.add(script);
-    const { mapId, program } = JSON.parse(script.textContent ?? '{}') as { mapId: string; program: Program };
+    const { mapId, program, elements } = JSON.parse(script.textContent ?? '{}') as {
+      mapId: string;
+      program: Program;
+      elements?: Record<string, ElementDef>;
+    };
     const map = document.getElementById(mapId);
     if (!map) continue;
     // The map element's own fields (onMapClick, ...) exist once it is upgraded.
     await customElements.whenDefined(map.localName);
-    scripts.set(mapId, new MapScript(map, mapId, program));
+    scripts.set(mapId, new MapScript(map, mapId, program, elements));
   }
 }
 

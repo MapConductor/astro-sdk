@@ -13,7 +13,7 @@ import {
 } from '../src/dsl/evaluate';
 import { HtmlBalancer } from '../src/dsl/html';
 import { inlineMarkdownToHtml, isAllowedUrl } from '../src/dsl/markdown';
-import { sanitizeMarkdown } from '../src/dsl/remark';
+import { buildMap, sanitizeMarkdown } from '../src/dsl/remark';
 import { parseMapDsl } from '../src/dsl/parse';
 import type { MapViewDefinition } from '../src/dsl/schema';
 
@@ -278,4 +278,57 @@ test('bubble Markdown: balanced over the whole bubble; a relative <img> is a Mar
     { type: 'image', url: './a.png', alt: 'A', title: null, data: { hProperties: { width: '32' } } },
     { type: 'html', value: '</details>' },
   ]);
+});
+
+test('extensions: a package\'s elements, Android Int colors, files resolved at build', () => {
+  const nodes = buildMap(
+    `MapLibreMapView {
+    var o = 1.0
+    GeoJSONLayer {
+        source = "./a.geojson"
+        fillColor = "#3bb2d07f"
+        strokeColor = Color.Red
+        opacity = o
+    }
+}`,
+    { path: '/docs/page.md', fenceLine: 0, index: 0 },
+    {
+      mapViews,
+      elements: {
+        GeoJSONLayer: {
+          tag: 'mc-geojson-layer',
+          client: 'pkg/client',
+          props: { source: 'asset', fillColor: 'argb', strokeColor: 'argb', opacity: 'number' },
+          required: [['source']],
+          events: {},
+          liveParams: false,
+        },
+      },
+      resolveAsset: (path, doc) => `/_mapconductor/h/${path.slice(2)}?from=${doc}`,
+    },
+    () => [],
+  );
+  const htmlOut = nodes.map((n) => n.value ?? '').join('');
+  const params = JSON.parse(/<mc-geojson-layer [^>]*params="([^"]*)"/.exec(htmlOut)![1].replace(/&quot;/g, '"'));
+  assert.deepEqual(params, { source: '/_mapconductor/h/a.geojson?from=/docs/page.md', fillColor: 0x7f3bb2d0, strokeColor: 0xffff0000, opacity: 1 });
+  // The browser gets the served URL and the element's definition, not the package.
+  const script = JSON.parse(/<script [^>]*>(.*)<\/script>/.exec(htmlOut)![1]);
+  assert.equal(script.elements.GeoJSONLayer.tag, 'mc-geojson-layer');
+  assert.ok(JSON.stringify(script.program).includes('/_mapconductor/h/a.geojson?from=/docs/page.md'));
+  assert.ok(!JSON.stringify(script.program).includes('"./a.geojson"'));
+
+  const options = { mapViews, elements: { L: { tag: 'mc-l', props: { source: 'asset' as const }, required: [], events: {} } } };
+  // Unknown without the package; a file is a literal; a missing file stops the build at its line.
+  assert.throws(() => buildMap('MapLibreMapView {\n    L { }\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, () => []), /Unknown element L/);
+  assert.throws(
+    () => buildMap('MapLibreMapView {\n    var f = "./a"\n    L { source = f }\n}', { path: undefined, fenceLine: 0, index: 0 }, options, () => []),
+    /source is a file, written as a string/,
+  );
+  assert.throws(
+    () => buildMap('MapLibreMapView {\n    L { source = "./none.geojson" }\n}', { path: 'x.md', fenceLine: 4, index: 0 }, {
+      ...options,
+      resolveAsset: () => { throw new Error('"./none.geojson": no such file'); },
+    }, () => []),
+    /x\.md:6:9: "\.\/none\.geojson": no such file/,
+  );
 });

@@ -106,6 +106,41 @@ ok('static map: the attribution is the Markdown link', /<a href="https:\/\/maps\
 ok('static map: no syntax tree shipped', stat.script === false, stat);
 await page.locator('mc-maplibre-map-view-2d').screenshot({ path: `${out}/dsl-static.png` });
 
+// An extension package's element (astro-geojson's dsl entry) with a file next to the document.
+await page.goto(`${BASE}/dev/dsl-geojson`);
+await page.waitForFunction(() => document.getElementById('geojson-map')?.loaded);
+await page.evaluate(() => document.getElementById('geojson-map').loaded);
+await page.waitForFunction(() => document.getElementById('dubai')?.features?.length > 0, null, { timeout: 10000 }).catch(() => {});
+await page.waitForTimeout(2500);
+const layer = () => page.evaluate(() => {
+  const el = document.getElementById('dubai');
+  const map = document.getElementById('geojson-map');
+  return {
+    source: JSON.parse(el.getAttribute('params')).source,
+    features: el.features.length,
+    opacity: el.state.opacity,
+    fill: el.state.fillColor,
+    rasters: map.controller.holder ? [...map.querySelectorAll('mc-geojson-layer')].length : 0,
+    tiles: performance.getEntriesByType('resource').filter((r) => r.name.includes('/__tiles/')).length,
+  };
+});
+const g = await layer();
+ok('extension: GeoJSONLayer from the package\'s dsl entry, the file served next to the document',
+  /^\/_mapconductor\/[0-9a-f]+\/dubai\.geojson$/.test(g.source) && g.features === 1, g);
+ok('extension: colors as Android Int (0xAARRGGBB) and tiles drawn', g.fill === 0x7f3bb2d0 && g.tiles > 0, g);
+await page.screenshot({ path: `${out}/dsl-geojson.png`, clip: { x: 0, y: 0, width: 1000, height: 700 } });
+const toggleAt = await page.evaluate(() => {
+  const map = document.getElementById('geojson-map');
+  const p = map.controller.holder.toScreenOffset(document.getElementById('toggle').state.position);
+  const r = map.getBoundingClientRect();
+  return { x: r.left + p.x, y: r.top + p.y };
+});
+await page.mouse.click(toggleAt.x, toggleAt.y - 15);
+await page.waitForTimeout(1500);
+const g2 = await layer();
+ok('extension: a var change replaces the element (it reads its params once)', g2.opacity === 0.3 && g2.features === 1, g2);
+await page.screenshot({ path: `${out}/dsl-geojson-faded.png`, clip: { x: 0, y: 0, width: 1000, height: 700 } });
+
 ok('no console errors', errors.length === 0, errors);
 console.log(JSON.stringify(res, null, 2));
 await browser.close();

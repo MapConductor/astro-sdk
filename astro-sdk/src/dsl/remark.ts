@@ -13,13 +13,13 @@
  */
 import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MapDslError, type ChildStmt, type ElementNode, type Program } from './ast';
+import { MapDslError, type ChildStmt, type ElementNode, type Pos, type Program } from './ast';
 import { DSL_LANG, DSL_SCRIPT_TYPE } from './constants';
 import { checkProgram, initVars, isInteractive, mapViewOf, renderChildren, renderMapView, type EvalContext } from './evaluate';
 import { HtmlBalancer, readTag } from './html';
 import { isAllowedUrl } from './markdown';
 import { parseMapDsl } from './parse';
-import type { MapViewDefinition } from './schema';
+import { ELEMENTS, type ElementDef, type MapViewDefinition } from './schema';
 
 export { DSL_LANG, DSL_SCRIPT_TYPE };
 
@@ -41,6 +41,13 @@ export type MarkdownParser = (markdown: string) => MdNode[];
 
 export interface MapConductorPluginOptions {
   mapViews: readonly MapViewDefinition[];
+  /** The extensions' elements (`DslModule.elements`). */
+  elements?: Record<string, ElementDef>;
+  /**
+   * An `asset` value -> the URL the element gets: the integration serves a
+   * file next to the document. Throws when there is no such file.
+   */
+  resolveAsset?: (path: string, documentPath: string | undefined) => string;
 }
 
 const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -129,6 +136,17 @@ function sanitizeNodes(nodes: MdNode[], balancer: HtmlBalancer): MdNode[] {
   return out;
 }
 
+function forEachElement(stmts: ChildStmt[], fn: (node: ElementNode) => void): void {
+  for (const s of stmts) {
+    if (s.t === 'if') {
+      forEachElement(s.then, fn);
+      forEachElement(s.else ?? [], fn);
+    } else {
+      fn(s);
+    }
+  }
+}
+
 function bubbleNodes(program: Program): ElementNode[] {
   const out: ElementNode[] = [];
   const walk = (stmts: ChildStmt[]) => {
@@ -164,13 +182,27 @@ export function buildMap(
 ): MdNode[] {
   let program: Program;
   let mapView: MapViewDefinition;
-  const ctx: EvalContext = { mapId: '', mapView: null, vars: new Map() };
+  const elements = { ...ELEMENTS, ...options.elements };
+  const resolvedAssets = new Map<string, string>();
+  const resolveAsset = (path: string, pos: Pos) => {
+    let url = resolvedAssets.get(path);
+    if (url === undefined) {
+      try {
+        url = options.resolveAsset ? options.resolveAsset(path, where.path) : path;
+      } catch (e) {
+        throw new MapDslError(e instanceof Error ? e.message : String(e), pos);
+      }
+      resolvedAssets.set(path, url);
+    }
+    return url;
+  };
+  const ctx: EvalContext = { mapId: '', mapView: null, vars: new Map(), elements, resolveAsset };
   let map: ReturnType<typeof renderMapView>;
   let children: ReturnType<typeof renderChildren>;
   try {
     program = parseMapDsl(source);
     mapView = mapViewOf(program, options.mapViews);
-    checkProgram(program, mapView);
+    checkProgram(program, mapView, { elements, resolveAsset });
     ctx.mapView = mapView;
     ctx.mapId = `mc-map-${documentKey(where.path)}-${where.index}`;
     initVars(program, ctx);
@@ -215,7 +247,17 @@ export function buildMap(
     const shipped = JSON.parse(JSON.stringify(program), (key, value) =>
       key === 'content' && value ? { t: 'content', markdown: '', pos: value.pos } : value,
     ) as Program;
-    out.push(html(`<script type="${DSL_SCRIPT_TYPE}" data-mc-dsl-for="${attr(mapId)}">${scriptJson({ mapId, program: shipped })}</script>`));
+    // Files as the build serves them; the extensions' elements the block uses (data only).
+    const used: Record<string, ElementDef> = {};
+    forEachElement(shipped.root.children, (node) => {
+      const def = elements[node.name];
+      if (!(node.name in ELEMENTS)) used[node.name] = def;
+      for (const prop of node.props) {
+        if (def.props[prop.name] === 'asset' && prop.value.t === 'str') prop.value.v = resolvedAssets.get(prop.value.v) ?? prop.value.v;
+      }
+    });
+    const payload = { mapId, program: shipped, elements: used };
+    out.push(html(`<script type="${DSL_SCRIPT_TYPE}" data-mc-dsl-for="${attr(mapId)}">${scriptJson(payload)}</script>`));
   }
   out.push(html('</div>'));
   return out;
