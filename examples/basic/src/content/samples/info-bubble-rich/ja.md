@@ -10,7 +10,7 @@ order: 2
 
 ```mapconductor show-code
 MapLibreMapView {
-    cameraPosition = MapCameraPosition(position = (37.7934, -122.4862), zoom = 13)
+    cameraPosition = MapCameraPosition(position = (37.7965, -122.4862), zoom = 13)
 
     var selected = "golden-gate-park"
 
@@ -29,7 +29,7 @@ MapLibreMapView {
             content {
                 ### Golden Gate Park
 
-                <img src="./duck.png" width="56" alt="公園の池にいるカモ">
+                <img src="./golden-gate-park.svg" width="140" alt="Golden Gate Park の風車とチューリップ庭園（イラスト）">
 
                 東西 5 km の都市公園。美術館や植物園があります。
 
@@ -46,4 +46,4 @@ MapLibreMapView {
 ## 書ける HTML
 
 本文に HTML を書くこともできますが、GitHub の README で表示されるタグだけが通ります（`<br>`、`<kbd>`、`<details>` など）。
-`style` や `onclick` などの属性、`<script>` は消えます。上の画像は `<img width="56">` で小さくしています。相対パスの `<img>` も、Markdown の画像と同じく最適化されます。
+`style` や `onclick` などの属性、`<script>` は消えます。上の画像は `<img width="140">` で大きさを決めています。相対パスの `<img>` も、Markdown の画像と同じく最適化されます。
