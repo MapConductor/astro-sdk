@@ -135,6 +135,10 @@ MapLibreMapView(
 - 図形の `onClick` は Android と同じく `PolylineEvent` などを渡す（2026-12-30）: `event.clicked` が押した場所、
   `event.state` が押された図形（`event.state.id`）。マーカーの `onClick` は Android と同じく `MarkerState` をそのまま渡す。
 - `DefaultMarkerIcon` の `labelPosition`（`"left top"` など、横と縦の 2 語）も書ける。
+- 画像のアイコンは Android と同じ `ImageIcon(imageUrl, iconSize = 48.dp, scale, anchor = Offset(0.5, 1.0), infoAnchor, label, labelTextColor, labelStrokeColor, labelPosition)`（2026-12-31）。
+  `imageUrl` は `GroundImage` と同じファイル: 相対パスはドキュメントから解決してビルドが配信し、`https://` はそのまま（CORS で許可された画像だけ描ける）。
+  `var` や handler の中でも文字列で直に書く（ビルドが配信するファイルを知るため）。画像は `iconSize` の正方形に描かれる。
+  `labelTextSize` / `labelTypeFace` / `debug` は公開しない。Android の `Drawable` を渡す形は無い。
 - `extra` は v1 では書けない（スクリプトで state に入れる）。
 - 一括の要素（`Markers` など）は v1 に入れない。データを大量に載せるページはいまの部品とスクリプトで書く。
 - 拡張（GeoJSON・KML・クラスタリングなど）の要素は、各拡張パッケージが持つ（「拡張パッケージ」の節）。
@@ -226,7 +230,7 @@ MapLibreMapView {
 | 長さ `Dp` | `4.dp` | `4.dp` |
 | 列挙 | `MarkerAnimation.Drop` | `MarkerAnimation.Drop` |
 | タイルの出どころ `RasterLayerSource` | `RasterLayerSource.UrlTemplate(template = "https://…/{z}/{x}/{y}.png", tileSize = 256)` | 同じ書き方。`UrlTemplate(template, tileSize, minZoom, maxZoom, scheme)` / `TileJson(url)` / `ArcGisService(serviceUrl)`。`scheme` は `TileScheme.XYZ` / `TileScheme.TMS` |
-| 値のオブジェクト | `MapCameraPosition(position = …, zoom = 15.0)`、`DefaultMarkerIcon(label = "城")` | 同じ書き方（名前付き引数だけ） |
+| 値のオブジェクト | `MapCameraPosition(position = …, zoom = 15.0)`、`DefaultMarkerIcon(label = "城")` | 同じ書き方（名前付き引数だけ。`ImageIcon("./pin.png", …)` と `Offset(0.5, 1.0)` は先頭を位置で書ける） |
 | state を渡す | `InfoBubble(marker = castleState)` | `marker = selectedMarker`（state を持つ var）または `marker = "castle"`（id） |
 
 - `"#rrggbbaa"` は透明度が**最後**（CSS と同じ）。Android の `Color(0xAARRGGBB)` は透明度が先頭なので、写すときは並べ替える。

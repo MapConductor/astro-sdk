@@ -102,6 +102,28 @@ for (const id of PAGES) {
   await page.close();
 }
 
+// Image icons: the image files are served and drawn; a click swaps the icon (a var).
+{
+  const { page } = await open('/ja/marker-image-icon/');
+  const icon = () => page.evaluate(() => {
+    const i = document.getElementById('station')?.state.icon;
+    return i ? { url: i.imageUrl, size: i.iconSize, anchor: i.anchor } : null;
+  });
+  const served = await page.evaluate(() => Promise.all([...document.querySelectorAll('[data-mc-map]')].flatMap(() =>
+    ['pin-red', 'pin-blue', 'pin-green'].map(async (n) => {
+      const url = [...performance.getEntriesByType('resource')].map((e) => e.name).find((u) => u.includes(`/${n}.png`));
+      return url ? (await fetch(url)).headers.get('content-type') : null;
+    }))));
+  ok('marker-image-icon: the three images are served as PNG', served.length >= 3 && served.every((t) => t === 'image/png'), served);
+  const before = await icon();
+  ok('marker-image-icon: the marker has ImageIcon("./pin-red.png") at 48 with its anchor', /\/_mapconductor\/[0-9a-f]+\/pin-red\.png$/.test(before?.url ?? '') && before.size === 48, before);
+  await click(page, 35.6812, 139.7671, undefined, -24);
+  const after = await icon();
+  ok('marker-image-icon: a click swaps it for the blue one', /pin-blue\.png$/.test(after?.url ?? ''), after);
+  await page.screenshot({ path: `${out}/marker-image-icon-clicked.png` });
+  await page.close();
+}
+
 // KML / GeoJSON: a feature click opens its bubble.
 {
   const { page } = await open('/ja/kml-layer/');

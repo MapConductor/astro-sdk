@@ -490,3 +490,33 @@ test('style files: resolved as a style (its references by the build), written as
     /style is a file, written as a string/,
   );
 });
+
+test('image icons: ImageIcon(file) as Android, the file served by the build, also in a var or a handler', () => {
+  const served = (path: string) => `/_mapconductor/h/${path.slice(2)}`;
+  const block = [
+    'MapLibreMapView {',
+    '    var pin = ImageIcon("./pin.png", iconSize = 40.dp, anchor = Offset(0.5, 1.0))',
+    '    Marker {',
+    '        position = (35.68, 139.76)',
+    '        icon = pin',
+    '        onClick { pin = ImageIcon("./other.png", label = "B") }',
+    '    }',
+    '    Marker { position = (35.69, 139.77); icon = ImageIcon("https://example.com/a.png") }',
+    '}',
+  ].join('\n');
+  const nodes = buildMap(block, { path: '/d/p.md', fenceLine: 0, index: 0 }, { mapViews, resolveAsset: served }, () => []);
+  const html = nodes.map((n) => n.value ?? '').join('');
+  // The element: js-sdk-core's `new ImageIcon(url, options)`.
+  assert.match(html, /&quot;\$mc&quot;:&quot;ImageIcon&quot;,&quot;v&quot;:\[&quot;\/_mapconductor\/h\/pin.png&quot;,\{&quot;iconSize&quot;:40,&quot;anchor&quot;:\{&quot;x&quot;:0.5,&quot;y&quot;:1\}\}\]/);
+  // The program the browser runs has the served files (the handler's too), not the document's paths.
+  assert.ok(!html.includes('./pin.png') && !html.includes('./other.png'), 'paths of the document are shipped');
+  assert.match(html, /\/_mapconductor\/h\/other.png/);
+  assert.throws(
+    () => buildMap('MapLibreMapView {\n    var f = "./a.png"\n    Marker { position = (1, 2); icon = ImageIcon(f) }\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, () => []),
+    /ImageIcon's file is written as a string/,
+  );
+  assert.throws(
+    () => buildMap('MapLibreMapView {\n    Marker { position = (1, 2); icon = ImageIcon("./a.png", anchor = (0.5, 1)) }\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, () => []),
+    /Offset\(x, y\)/,
+  );
+});

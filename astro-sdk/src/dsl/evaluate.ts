@@ -329,9 +329,16 @@ export function toParam(v: Value, type: ValueType, pos: Pos, ctx: EvalContext): 
       if (typeof v === 'string' && HEX_COLOR.test(v)) return v;
       return bad('a color: "#rrggbb", "#rrggbbaa" or Color.Red');
     case 'dp': return isK(v, 'dp') ? v.v : bad('a length such as 4.dp');
-    case 'icon':
-      if (!isK(v, 'obj') || v.name !== 'DefaultMarkerIcon') return bad('DefaultMarkerIcon(…)');
-      return { $mc: 'ColorDefaultIcon', v: [objParams(v, pos, ctx)] };
+    case 'icon': {
+      if (isK(v, 'obj') && v.name === 'DefaultMarkerIcon') return { $mc: 'ColorDefaultIcon', v: [objParams(v, pos, ctx)] };
+      if (!isK(v, 'obj') || v.name !== 'ImageIcon') return bad('DefaultMarkerIcon(…) or ImageIcon("./pin.png", …)');
+      // js-sdk-core's `new ImageIcon(url, options)`.
+      const { imageUrl, ...options } = objParams(v, pos, ctx);
+      return { $mc: 'ImageIcon', v: [imageUrl, options] };
+    }
+    case 'offset':
+      if (!isK(v, 'obj') || v.name !== 'Offset') return bad('Offset(x, y)');
+      return { x: toParam(v.args.x, 'number', pos, ctx), y: toParam(v.args.y, 'number', pos, ctx) };
     case 'animation':
       return isK(v, 'enum') && v.ns === 'MarkerAnimation' ? v.name : bad('MarkerAnimation.Drop or MarkerAnimation.Bounce');
     case 'tileScheme':
@@ -574,6 +581,12 @@ export function checkProgram(
   const root = program.root;
   const ctx: EvalContext = { mapId: 'check', mapView, vars: new Map(), ...options };
   const varNames = new Set(root.vars.map((v) => v.name));
+  // A constructor's file (`ImageIcon("./pin.png")`) is served by the build, so it
+  // is a literal too, wherever it is written (a property, a var, a handler).
+  forEachCtorFile(root, (arg, type, callee) => {
+    if (arg.t !== 'str') throw new MapDslError(`${callee}'s file is written as a string ("./pin.png" or a URL)`, arg.pos);
+    ctx.resolveAsset?.(arg.v, arg.pos, type === 'style' ? 'style' : 'file');
+  });
   const seenVars = new Set<string>();
   for (const v of root.vars) {
     if (seenVars.has(v.name)) throw new MapDslError(`var ${v.name} is declared twice`, v.pos);
@@ -720,5 +733,30 @@ function checkExpr(e: Expr, varNames: Set<string>, locals: Set<string>, ctx: Eva
       if (constant(e.path, { ctx, locals: new Map() }, e.pos) !== undefined) return false;
       throw new MapDslError(`Unknown name "${head}"${hint(head, [...locals, ...varNames])}`, e.pos);
     }
+  }
+}
+
+/**
+ * Each file argument (`asset` / `style`) of a constructor anywhere under `node`:
+ * `ImageIcon("./pin.png")` in a property, a var or a handler.
+ */
+export function forEachCtorFile(node: unknown, fn: (arg: Expr, type: 'asset' | 'style', callee: string) => void): void {
+  if (Array.isArray(node)) {
+    for (const item of node) forEachCtorFile(item, fn);
+    return;
+  }
+  if (typeof node !== 'object' || node === null) return;
+  const e = node as Expr;
+  if (e.t === 'call') {
+    const def = CTORS[e.callee];
+    let at = 0;
+    for (const arg of e.args) {
+      const name = arg.name ?? def?.positional?.[at++];
+      const type = name === undefined ? undefined : def?.args[name];
+      if (type === 'asset' || type === 'style') fn(arg.value, type, e.callee);
+    }
+  }
+  for (const [key, value] of Object.entries(node)) {
+    if (key !== 'pos') forEachCtorFile(value, fn);
   }
 }

@@ -132,6 +132,13 @@ const CONTENT_TYPES: Record<string, string> = {
   '.csv': 'text/csv',
   '.pmtiles': 'application/octet-stream',
   '.gpkg': 'application/geopackage+sqlite3',
+  // Images: ImageIcon, GroundImage.
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.svg': 'image/svg+xml',
 };
 
 /**

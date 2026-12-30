@@ -15,7 +15,7 @@ import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MapDslError, type ChildStmt, type ElementNode, type Pos, type Program } from './ast';
 import { DSL_LANG, DSL_SCRIPT_TYPE } from './constants';
-import { checkProgram, initVars, isInteractive, mapViewOf, renderChildren, renderMapView, valueRefs, valueText, type EvalContext } from './evaluate';
+import { checkProgram, forEachCtorFile, initVars, isInteractive, mapViewOf, renderChildren, renderMapView, valueRefs, valueText, type EvalContext } from './evaluate';
 import { HtmlBalancer, readTag } from './html';
 import { escapeHtml, isAllowedUrl } from './markdown';
 import { parseMapDsl } from './parse';
@@ -294,6 +294,9 @@ export function buildMap(
           prop.value.v = resolvedAssets.get(`${type === 'style' ? 'style' : 'file'}\u0000${prop.value.v}`) ?? prop.value.v;
         }
       }
+    });
+    forEachCtorFile(shipped.root, (arg, type) => {
+      if (arg.t === 'str') arg.v = resolvedAssets.get(`${type === 'style' ? 'style' : 'file'}\u0000${arg.v}`) ?? arg.v;
     });
     const payload = { mapId, program: shipped, elements: used };
     out.push(html(`<script type="${DSL_SCRIPT_TYPE}" data-mc-dsl-for="${attr(mapId)}">${scriptJson(payload)}</script>`));
