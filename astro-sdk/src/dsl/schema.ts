@@ -18,6 +18,8 @@ export type ValueType =
   | 'color'
   | 'dp'
   | 'icon'
+  /** `Offset(x, y)`: a point on an image, as fractions of its width and height. */
+  | 'offset'
   | 'animation'
   | 'camera'
   | 'rasterSource'
@@ -201,6 +203,19 @@ export const CTORS: Record<string, CtorDef> = {
     },
     required: [],
   },
+  /**
+   * Android's `ImageIcon(imageUrl, …)`: an image file (a URL, or a path relative
+   * to the document, which the build serves) as the marker.
+   */
+  ImageIcon: {
+    args: {
+      imageUrl: 'asset', iconSize: 'dp', scale: 'number', anchor: 'offset', infoAnchor: 'offset', label: 'string',
+      labelTextColor: 'color', labelStrokeColor: 'color', labelPosition: 'string',
+    },
+    required: ['imageUrl'],
+    positional: ['imageUrl'],
+  },
+  Offset: { args: { x: 'number', y: 'number' }, required: ['x', 'y'], positional: ['x', 'y'] },
   GeoRectBounds: { args: { southWest: 'geo', northEast: 'geo' }, required: ['southWest', 'northEast'] },
   'RasterLayerSource.UrlTemplate': {
     args: {
