@@ -148,6 +148,51 @@ for (const id of PAGES) {
   await page.close();
 }
 
+// ResetButton: after a marker click (bubble), a marker moved and the camera moved, the button puts all back.
+{
+  const { page } = await open('/ja/reset-button/');
+  await click(page, 35.6812, 139.7671, undefined, -15);
+  const opened = await bubbles(page);
+  // Drag the marker as a reader does, then move the camera.
+  const from = await screenOf(page, 35.6812, 139.7671);
+  await page.mouse.move(from.x, from.y - 15);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + 12 * i, from.y - 15 + 6 * i);
+  await page.mouse.up();
+  await page.waitForTimeout(800);
+  const dragged = await page.evaluate(() => {
+    const p = document.getElementById('station').state.position;
+    return [p.latitude, p.longitude];
+  });
+  await page.evaluate(() => {
+    const map = document.querySelector('.mapconductor-map > [data-mc-map]');
+    const c = map.state.cameraPosition;
+    return map.controller.moveCamera(c.copy({ position: { latitude: 35.69, longitude: 139.70, altitude: 0 }, zoom: 12 }));
+  });
+  await page.waitForTimeout(1000);
+  ok('reset-button: the marker was dragged away', dragged[0] !== 35.6812 || dragged[1] !== 139.7671, dragged);
+  const button = page.locator('.mc-reset-button');
+  const box = await button.boundingBox();
+  const mapBox = await page.locator('.mapconductor-map > [data-mc-map]').first().boundingBox();
+  ok('reset-button: a round button at the map\'s right top', !!box && box.width === 32 &&
+    Math.abs(mapBox.x + mapBox.width - (box.x + box.width) - 10) < 2 && Math.abs(box.y - mapBox.y - 10) < 2, { box, mapBox });
+  ok('reset-button: its label is the one written', (await button.getAttribute('aria-label')) === '地図を元に戻す');
+  await button.click();
+  await page.waitForTimeout(1500);
+  const after = await page.evaluate(() => {
+    const map = document.querySelector('.mapconductor-map > [data-mc-map]');
+    const c = map.state.cameraPosition;
+    const p = document.getElementById('station').state.position;
+    return { lat: c.position.latitude, lng: c.position.longitude, zoom: c.zoom, marker: [p.latitude, p.longitude] };
+  });
+  const b = await bubbles(page);
+  ok('reset-button: the bubble opened, and the button closes it (the var back)', opened.length === 1 && b.length === 0, { opened, b });
+  ok('reset-button: the camera and the moved marker back as written', Math.abs(after.lat - 35.6812) < 1e-4 && Math.abs(after.lng - 139.7671) < 1e-4 &&
+    Math.abs(after.zoom - 15) < 0.01 && after.marker[0] === 35.6812 && after.marker[1] === 139.7671, after);
+  await page.screenshot({ path: `${out}/reset-button-after.png` });
+  await page.close();
+}
+
 // KML / GeoJSON: a feature click opens its bubble.
 {
   const { page } = await open('/ja/kml-layer/');

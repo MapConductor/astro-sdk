@@ -14,6 +14,8 @@ MapLibreMapView {
 
     var selected = "simple-text-bubble"
 
+    ResetButton {}
+
     Marker {
         id = "simple-text-bubble"
         position = (37.7749, -122.4194)

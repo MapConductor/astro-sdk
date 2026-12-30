@@ -53,6 +53,9 @@ export interface MapViewParams {
 
 const states = new WeakMap<Element, AnyState>();
 
+/** How long reset() takes the camera back. */
+const RESET_CAMERA_MS = 600;
+
 const overlayLayerStyle = 'position:absolute;inset:0;pointer-events:none;overflow:hidden';
 
 /**
@@ -126,8 +129,31 @@ export abstract class MapViewElement<
   get state(): S {
     return lazyState(states, this, () => {
       this.ensureParams();
-      return this.createState(this.params);
+      const state = this.createState(this.params);
+      // What the page says, for reset(): the state as it is made from the server's params.
+      this.initialCamera = state.cameraPosition;
+      this.initialDesign = state.mapDesignType;
+      return state;
     }) as S;
+  }
+
+  private initialCamera: MapCameraPosition | null = null;
+  private initialDesign: unknown = null;
+
+  /**
+   * Back to the map as the page wrote it: the initial camera and design. Then
+   * fires `mc-reset` on this element, for what else the page keeps (a
+   * ```mapconductor block puts its vars back; a page script can listen too).
+   * The `ResetButton` of the DSL calls this.
+   */
+  reset(): void {
+    const state = this.state;
+    if (this.initialDesign !== null && state.mapDesignType !== this.initialDesign) {
+      (state as { mapDesignType: unknown }).mapDesignType = this.initialDesign;
+    }
+    this.dispatchEvent(new CustomEvent('mc-reset'));
+    const camera = this.initialCamera;
+    if (camera && this.controller) void this.controller.animateCamera(camera, RESET_CAMERA_MS);
   }
 
   // ---- props a script may change (Vue/React props that the views watch) ----
