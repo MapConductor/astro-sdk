@@ -7,7 +7,7 @@ order: 1
 
 MapConductor for Astro では、Markdown の中に ```` ```mapconductor ```` のコードブロックを書くと、そこが地図になります。
 各段の地図の下に、その地図を書いたコードブロックを載せています。
-書き方は Android（Jetpack Compose）の MapConductor と同じ名前を使います。JavaScript を書く必要はありません。
+JavaScript を書く必要はありません。要素やプロパティの名前は MapConductor のほかの版（Android・iOS・React）と同じなので、覚えた書き方はそのまま使えます。
 
 ## 0. 準備
 
@@ -62,7 +62,7 @@ MapLibreMapView {
 
 ## 3. 押したら吹き出しを出す
 
-`var` で地図の状態を持ちます（Compose の `remember { mutableStateOf(...) }` にあたります）。
+`var` は、その地図が覚えておく値です（ここでは、どのマーカーが選ばれているか）。
 マーカーの `onClick` で `var` を変えると、地図が書き直されて吹き出しが出ます。地図の他の所を押すと消えます。
 吹き出しの中身は Markdown で書きます。
 

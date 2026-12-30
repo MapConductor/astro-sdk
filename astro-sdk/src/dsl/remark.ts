@@ -15,9 +15,9 @@ import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { MapDslError, type ChildStmt, type ElementNode, type Pos, type Program } from './ast';
 import { DSL_LANG, DSL_SCRIPT_TYPE } from './constants';
-import { checkProgram, initVars, isInteractive, mapViewOf, renderChildren, renderMapView, type EvalContext } from './evaluate';
+import { checkProgram, initVars, isInteractive, mapViewOf, renderChildren, renderMapView, valueRefs, valueText, type EvalContext } from './evaluate';
 import { HtmlBalancer, readTag } from './html';
-import { isAllowedUrl } from './markdown';
+import { escapeHtml, isAllowedUrl } from './markdown';
 import { parseMapDsl } from './parse';
 import { ELEMENTS, type ElementDef, type MapViewDefinition } from './schema';
 
@@ -137,6 +137,30 @@ function sanitizeNodes(nodes: MdNode[], balancer: HtmlBalancer): MdNode[] {
   return out;
 }
 
+/**
+ * `{{ path }}` in the text of a bubble -> `<span data-mc-value="path">` with
+ * the value now; the interpreter writes the value again whenever it evaluates
+ * the map. Only in text: code (`{{ x }}` in backticks) stays as written.
+ */
+export function insertValues(nodes: MdNode[], ctx: EvalContext): MdNode[] {
+  const out: MdNode[] = [];
+  for (const node of nodes) {
+    if (node.type === 'text' && node.value) {
+      let at = 0;
+      for (const ref of valueRefs(node.value)) {
+        if (!ref.path) continue;
+        if (ref.start > at) out.push({ type: 'text', value: node.value.slice(at, ref.start) });
+        out.push(html(`<span data-mc-value="${attr(ref.path)}">${escapeHtml(valueText(ref.path, ctx))}</span>`));
+        at = ref.end;
+      }
+      out.push(at === 0 ? node : { type: 'text', value: node.value.slice(at) });
+      continue;
+    }
+    out.push(node.children ? { ...node, children: insertValues(node.children, ctx) } : node);
+  }
+  return out.filter((n) => n.type !== 'text' || n.value !== '');
+}
+
 function forEachElement(stmts: ChildStmt[], fn: (node: ElementNode) => void): void {
   for (const s of stmts) {
     if (s.t === 'if') {
@@ -215,7 +239,7 @@ export function buildMap(
   } catch (e) {
     throw located(e, where.fenceLine, where.path);
   }
-  const markdownOf = (text: string) => sanitizeMarkdown(markdown(text));
+  const markdownOf = (text: string) => insertValues(sanitizeMarkdown(markdown(text)), ctx);
   const mapId = ctx.mapId;
   const out: MdNode[] = [
     html(

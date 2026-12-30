@@ -250,6 +250,53 @@ function call(e: Extract<Expr, { t: 'call' }>, scope: Scope): Value {
   return { k: 'obj', name: e.callee === 'ColorDefaultIcon' ? 'DefaultMarkerIcon' : e.callee, args };
 }
 
+// ------------------------------------------------------------------ values in a bubble
+
+/** `{{ quake.properties.mag }}` in a bubble's Markdown: a var, or a property of one. */
+const VALUE_REF = /\{\{([^{}]*)\}\}/g;
+const VALUE_PATH = /^\s*([A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)\s*$/;
+
+/** The `{{ … }}` of a bubble's text: where each is and the path it reads. */
+export function valueRefs(text: string): { start: number; end: number; path: string | null; raw: string }[] {
+  return [...text.matchAll(VALUE_REF)].map((m) => ({
+    start: m.index!,
+    end: m.index! + m[0].length,
+    path: VALUE_PATH.exec(m[1]!)?.[1] ?? null,
+    raw: m[0],
+  }));
+}
+
+/** A bubble's Markdown without its code (fenced blocks and `inline code`), where `{{ … }}` stays as written. */
+export function withoutCode(markdown: string): string {
+  return markdown
+    .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[^\n]*$|(?![\s\S]))/gm, '')
+    .replace(/(`+)[\s\S]*?\1/g, '');
+}
+
+/**
+ * What `{{ path }}` shows now: text, a number, true/false, a coordinate as
+ * "lat, lng". Nothing for null, or when a part of the path is null (a bubble on
+ * a var that is being cleared).
+ */
+export function valueText(path: string, ctx: EvalContext): string {
+  let v: Value;
+  try {
+    v = resolveRef(path.split('.'), { ctx, locals: new Map() }, { line: 0, column: 0 });
+  } catch {
+    return '';
+  }
+  if (v === null) return '';
+  if (typeof v !== 'object') return String(v);
+  switch (v.k) {
+    case 'geo': return `${v.lat}, ${v.lng}`;
+    case 'color': return v.css;
+    case 'enum': return v.name;
+    case 'dp': return String(v.v);
+    case 'state': return v.id;
+    default: return '';
+  }
+}
+
 // ------------------------------------------------------------------ to params
 
 const HEX_COLOR = /^#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -573,6 +620,13 @@ function checkElement(node: ElementNode, varNames: Set<string>, ctx: EvalContext
   checkBlock(node, def.props, def.events, varNames, ctx, node.name);
   if (def.children) checkChildren(node.children, { name: node.name, def }, varNames, ctx, mapView);
   if (def.content && !node.content) throw new MapDslError(`${node.name} needs content { … }`, node.pos);
+  for (const ref of node.content ? valueRefs(withoutCode(node.content.markdown)) : []) {
+    if (!ref.path) {
+      throw new MapDslError(`${ref.raw}: a bubble shows a var or its property ({{ name }}, {{ quake.properties.mag }}), nothing else`, node.content!.pos);
+    }
+    const head = ref.path.split('.')[0]!;
+    if (!varNames.has(head)) throw new MapDslError(`${ref.raw}: "${head}" is not a var${hint(head, varNames)}`, node.content!.pos);
+  }
   if (!def.content && node.content) throw new MapDslError(`${node.name} has no content (only InfoBubble does)`, node.content.pos);
 }
 

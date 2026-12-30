@@ -6,7 +6,7 @@ order: 1
 ---
 
 羽田 → サンフランシスコ → ホノルルを、測地線（`geodesic = true`、赤）と直線（青）で結びます。
-線の `onClick` は Android の `PolylineEvent` を渡します。`event.clicked` が押した場所、`event.state` が押された線です。
+線の `onClick` には、押したときの情報（`event`）が届きます。`event.clicked` が押した場所、`event.state` が押された線です（`event.state.id` でその線の `id` が分かります）。
 
 ```mapconductor show-code
 MapLibreMapView {

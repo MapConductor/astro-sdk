@@ -39,6 +39,6 @@ MapLibreMapView {
 
 地図の下のコードが、この地図を書いた Markdown のコードブロックです。
 
-- `var selected` が、どのマーカーの吹き出しを開いているかを持ちます（Compose の `remember { mutableStateOf(...) }` にあたります）。
+- `var selected` は、どのマーカーの吹き出しを開いているかを覚えておく値です。値が変わると、地図が書き直されます。
 - `onClick { marker -> selected = marker }` で押されたマーカーを入れ、`onMapClick { selected = null }` で空にします。
 - `if (selected != null)` の中の `InfoBubble` は、`selected` が空でない間だけ地図に出ます。

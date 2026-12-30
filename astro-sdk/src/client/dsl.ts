@@ -17,6 +17,7 @@ import {
   renderChildren,
   runHandler,
   toParam,
+  valueText,
   type EvalContext,
   type Rendered,
   type StateAccess,
@@ -193,6 +194,12 @@ class MapScript {
       // A group's elements first, so that they are there when the group connects.
       if (item.children.length || item.mapScope) this.renderInto(el, item.children, revision);
       if (created) container.append(el);
+      // A bubble's {{ … }}: the vars' values now.
+      if (item.markdown !== null) {
+        for (const span of el.querySelectorAll<HTMLElement>('[data-mc-value]')) {
+          span.textContent = valueText(span.dataset.mcValue!, this.ctx);
+        }
+      }
       this.wire(el, item);
     }
     for (const el of current.values()) el.remove();

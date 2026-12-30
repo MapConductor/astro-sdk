@@ -8,6 +8,9 @@ import {
   renderChildren,
   renderMapView,
   runHandler,
+  valueRefs,
+  valueText,
+  withoutCode,
   type EvalContext,
   type Value,
 } from '../src/dsl/evaluate';
@@ -440,4 +443,34 @@ test('show-code: the block is also shown as code below its map (without the opti
   const nested = 'MapLibreMapView {\n    InfoBubble {\n        position = (0, 0)\n        content {\n            ```\n            x\n            ```\n        }\n    }\n}';
   const value = buildMap(nested, { path: undefined, fenceLine: 0, index: 0, meta: 'show-code' }, { mapViews }, (t) => [{ type: 'text', value: t }]).at(-1)!.value!;
   assert.ok(value.startsWith('````mapconductor\n') && value.endsWith('\n````'), value);
+});
+
+test('bubble values: {{ var.path }} shows a var (only that), refreshed with the vars', () => {
+  const source = `MapLibreMapView {
+    var quake = null
+    InfoBubble {
+        position = (0, 0)
+        content { **M{{ quake.properties.mag }}** at {{ quake.properties.place }}, \`{{ code }}\` }
+    }
+}`;
+  const md = (t: string) => [{ type: 'paragraph', children: [{ type: 'strong', children: [{ type: 'text', value: t.match(/\*\*(.*)\*\*/)![1] }] }, { type: 'text', value: t.slice(t.indexOf('**', 2) + 2).split('`')[0] }, { type: 'inlineCode', value: '{{ code }}' }] }];
+  const out = buildMap(source, { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, md as never).map((n) => JSON.stringify(n)).join('');
+  // Spans for the values (empty: quake is null), the code left as written.
+  assert.match(out, /<span data-mc-value=\\"quake.properties.mag\\"><\/span>/);
+  assert.match(out, /<span data-mc-value=\\"quake.properties.place\\"><\/span>/);
+  assert.match(out, /"inlineCode","value":"\{\{ code \}\}"/);
+  const ctx: EvalContext = { mapId: 'm', mapView: null, vars: new Map() };
+  ctx.vars.set('quake', { k: 'obj', name: 'Feature', args: { id: 'q', properties: { k: 'obj', name: 'Feature.properties', args: { mag: 6.1, place: 'Tonga' } } } });
+  assert.equal(valueText('quake.properties.mag', ctx), '6.1');
+  assert.equal(valueText('quake.properties.place', ctx), 'Tonga');
+  assert.equal(valueText('quake.properties.none', ctx), '');
+  ctx.vars.set('quake', null);
+  assert.equal(valueText('quake.properties.mag', ctx), '');
+  // Not a var, or more than a path: the build stops.
+  const bad = (content: string) => () => buildMap(`MapLibreMapView {\n    var a = 1\n    InfoBubble {\n        position = (0, 0)\n        content { ${content} }\n    }\n}`, { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, () => []);
+  assert.throws(bad('{{ b }}'), /"b" is not a var/);
+  assert.throws(bad('{{ a + 1 }}'), /a bubble shows a var or its property/);
+  // Code is not looked into.
+  const text = 'a {{ x }}\n```\n{{ y }}\n```\nb `{{ z }}` {{ w }}';
+  assert.deepEqual(valueRefs(withoutCode(text)).map((r) => r.path), ['x', 'w']);
 });

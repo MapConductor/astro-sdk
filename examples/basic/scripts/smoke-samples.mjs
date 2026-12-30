@@ -111,6 +111,22 @@ for (const id of PAGES) {
   await page.close();
 }
 
+// Earthquakes: a point's bubble shows that quake ({{ quake.properties.mag }} …), another point changes it.
+{
+  const { page } = await open('/ja/geojson-earthquakes/');
+  await page.waitForFunction(() => document.querySelector('mc-geojson-layer')?.features?.length > 0, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  await click(page, 51.867, 176.888);
+  const first = await bubbles(page);
+  await click(page, 44.026, 147.608);
+  const second = await bubbles(page);
+  ok('geojson-earthquakes: the bubble shows the clicked quake, and the next one',
+    first.length === 1 && first[0].startsWith('マグニチュード 7.4') && second.length === 1 && second[0].startsWith('マグニチュード') && second[0] !== first[0],
+    { first, second });
+  await page.screenshot({ path: `${out}/earthquake-bubble.png` });
+  await page.close();
+}
+
 // Clustering: 40 markers, fewer clusters on the map.
 {
   const { page } = await open('/ja/marker-cluster/');

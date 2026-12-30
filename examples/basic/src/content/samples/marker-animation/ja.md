@@ -6,7 +6,7 @@ order: 1
 ---
 
 `animation` に `MarkerAnimation.Drop` か `MarkerAnimation.Bounce` を書くと、地図に出たときに動きます。
-イベントの中でマーカーの `animation` に代入すると、もう一度動きます（Android の `markerState.animate(...)` にあたります）。
+マーカーを押したときに `animation` を代入し直すと、もう一度動きます。
 
 ```mapconductor show-code
 MapLibreMapView {
