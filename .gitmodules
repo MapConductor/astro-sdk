@@ -52,3 +52,7 @@
 	path = js-geopackage
 	url = git@github.com:MapConductor/js-geopackage.git
 	branch = develop
+[submodule "js-for-arcgis"]
+	path = js-for-arcgis
+	url = git@github.com:MapConductor/js-for-arcgis.git
+	branch = develop

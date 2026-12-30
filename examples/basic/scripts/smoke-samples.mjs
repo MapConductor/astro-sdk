@@ -23,7 +23,11 @@ async function open(path) {
     const maps = [...document.querySelectorAll('.mapconductor-map > [data-mc-map]')];
     return maps.length > 0 && maps.every((m) => m.controller);
   }, null, { timeout: 30000 }).catch(() => {});
-  await page.evaluate(() => Promise.all([...document.querySelectorAll('.mapconductor-map > [data-mc-map]')].map((m) => m.loaded)));
+  // A map that cannot load (ArcGIS without PUBLIC_ARCGIS_API_KEY) fails its checks instead of stopping the run.
+  await page.evaluate(() => Promise.race([
+    Promise.all([...document.querySelectorAll('.mapconductor-map > [data-mc-map]')].map((m) => m.loaded?.then(() => true))),
+    new Promise((resolve) => setTimeout(resolve, 30000)),
+  ]));
   await page.waitForTimeout(2500);
   return { page, errors };
 }
@@ -121,6 +125,26 @@ for (const id of PAGES) {
   const after = await icon();
   ok('marker-image-icon: a click swaps it for the blue one', /pin-blue\.png$/.test(after?.url ?? ''), after);
   await page.screenshot({ path: `${out}/marker-image-icon-clicked.png` });
+  await page.close();
+}
+
+// ArcGIS (needs PUBLIC_ARCGIS_API_KEY in .env): both views draw the map; the 2D marker opens its bubble.
+{
+  const { page } = await open('/ja/arcgis-map/');
+  const ids = await page.evaluate(() => [...document.querySelectorAll('.mapconductor-map > [data-mc-map]')].map((m) => m.id));
+  const views = await page.evaluate((ids) => ids.map((id) => {
+    const view = document.getElementById(id).controller?.holder.map;
+    const root = document.getElementById(id).querySelector('.esri-view-root');
+    return { type: view?.type ?? null, ready: !!view?.ready, width: root ? Math.round(root.getBoundingClientRect().width) : 0 };
+  }), ids);
+  ok('arcgis-map: a 3D and a 2D view, ready, drawn across the map', views.length === 2 && views[0].type === '3d' && views[1].type === '2d' &&
+    views.every((v) => v.ready && v.width > 100), views);
+  await page.evaluate((id) => document.getElementById(id).scrollIntoView({ block: 'center' }), ids[1]);
+  await page.waitForTimeout(3000);
+  await click(page, 35.6812, 139.7671, ids[1], -15);
+  const b = await bubbles(page);
+  ok('arcgis-map: the 2D marker opens its bubble', b.length === 1 && b[0].startsWith('東京駅'), b);
+  await page.screenshot({ path: `${out}/arcgis-map-clicked.png` });
   await page.close();
 }
 

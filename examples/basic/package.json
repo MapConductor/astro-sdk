@@ -9,6 +9,7 @@
     "check": "astro check"
   },
   "dependencies": {
+    "@mapconductor/astro-for-arcgis": "*",
     "@mapconductor/astro-for-maplibre": "*",
     "@mapconductor/astro-geojson": "*",
     "@mapconductor/astro-geopackage": "*",

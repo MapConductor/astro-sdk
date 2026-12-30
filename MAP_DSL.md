@@ -122,7 +122,7 @@ MapLibreMapView(
 
 | 要素 | プロパティ（Android と同じ名前） | イベント |
 |---|---|---|
-| `MapLibreMapView` / `MapLibreMapView2D`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition` `mapDesign`（Android の `rememberMapLibreMapViewState(mapDesign = …, cameraPosition = …)` の引数と同じ名前） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMoveEnd` / `onMapLoaded` |
+| `MapLibreMapView` / `MapLibreMapView2D`、`ArcGISMapView`（3D）/ `ArcGISMapView2D`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition` `mapDesign`（Android の `rememberMapLibreMapViewState(mapDesign = …, cameraPosition = …)` の引数と同じ名前） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMoveEnd` / `onMapLoaded` |
 | `Marker` | `id` `position` `zIndex` `clickable` `draggable` `icon` `animation` | `onClick` / `onDragStart` / `onDrag` / `onDragEnd` / `onAnimateStart` / `onAnimateEnd` |
 | `Circle` | `id` `center` `radiusMeters` `strokeColor` `strokeWidth` `fillColor` `zIndex` `geodesic` `clickable` | `onClick { event -> }` |
 | `Polyline` | `id` `points`（または `bounds`） `strokeColor` `strokeWidth` `geodesic` `clickable` `zIndex` | `onClick { event -> }` |
@@ -143,6 +143,10 @@ MapLibreMapView(
 - 一括の要素（`Markers` など）は v1 に入れない。データを大量に載せるページはいまの部品とスクリプトで書く。
 - 拡張（GeoJSON・KML・クラスタリングなど）の要素は、各拡張パッケージが持つ（「拡張パッケージ」の節）。
 - `Marker` に `content`（吹き出し以外の中身）は無い。吹き出しの中身だけが Markdown。
+- ArcGIS の地図ビュー（`@mapconductor/astro-for-arcgis`、2026-12-31）は API キーを Markdown に書かない。地図ビューの定義の `envParams`
+  （`{ apiKey: 'PUBLIC_ARCGIS_API_KEY' }`）により、ビルドがサイトの `.env` / `.env.local` / `.env.<mode>` / 環境変数から読み、地図の params に入れる。
+  読むのは `PUBLIC_` の変数だけ（ブラウザに届く値。ArcGIS の Web 地図ではキーはどのみちブラウザに届くので、配信元の制限で守る）。
+  デザインは `ArcGISDesign.Streets` など。
 - 地図ビューの設定は v1 では `cameraPosition` と `mapDesign`（例: `MapLibreDesign.OsmBrightJa`）だけ（2026-12-29 決定）。UI 設定・カメラ制限・タイリングなどは入れない。`mapDesign` も `cameraPosition` と同じく初期値で、評価し直しても当て直さない。
 - InfoBubble の `contentPadding` / `cornerRadius` / `tailSize` は DSL では公開しない。同じ原則により、
   `bubbleColor` / `borderColor` / `borderWidth` も公開せず、装飾はホスト側に委ねる。

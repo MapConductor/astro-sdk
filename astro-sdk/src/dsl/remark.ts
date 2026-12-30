@@ -49,6 +49,8 @@ export interface MapConductorPluginOptions {
    * file next to the document. Throws when there is no such file.
    */
   resolveAsset?: (path: string, documentPath: string | undefined, kind: 'file' | 'style') => string;
+  /** The site's `PUBLIC_` environment variables, for the map views' `envParams`. */
+  env?: Record<string, string>;
 }
 
 const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -236,6 +238,10 @@ export function buildMap(
     initVars(program, ctx);
     map = renderMapView(program, ctx);
     if (map.id) ctx.mapId = map.id;
+    for (const [param, name] of Object.entries(mapView.envParams ?? {})) {
+      const value = options.env?.[name];
+      if (value && map.params[param] === undefined) map.params[param] = value;
+    }
     children = renderChildren(program, ctx);
   } catch (e) {
     throw located(e, where.fenceLine, where.path);
