@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { AstroIntegration } from 'astro';
 import { remarkMapConductor, satteriMapConductor, type MapConductorPluginOptions, type MdNode } from './dsl/remark';
 import { DSL_SCRIPT_TYPE } from './dsl/constants';
-import type { DslModule, ElementDef, MapViewDefinition } from './dsl/schema';
+import type { DslModule, ElementDef, MapViewDefinition } from '@mapconductor/js-map-dsl';
 
 const SW_PATH = '/tile-sw.js';
 /** Where the files ```mapconductor blocks name (`asset` values) are served. */

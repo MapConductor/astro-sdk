@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MapDslError } from '../src/dsl/ast';
 import {
   checkProgram,
   initVars,
@@ -13,12 +12,15 @@ import {
   withoutCode,
   type EvalContext,
   type Value,
-} from '../src/dsl/evaluate';
-import { HtmlBalancer } from '../src/dsl/html';
-import { inlineMarkdownToHtml, isAllowedUrl } from '../src/dsl/markdown';
-import { buildMap, sanitizeMarkdown } from '../src/dsl/remark';
-import { parseMapDsl } from '../src/dsl/parse';
-import type { MapViewDefinition } from '../src/dsl/schema';
+  HtmlBalancer,
+  inlineMarkdownToHtml,
+  isAllowedUrl,
+  sanitizeMarkdown,
+  parseMapDsl,
+  MapDslError,
+  type MapViewDefinition,
+} from '@mapconductor/js-map-dsl';
+import { buildMap } from '../src/dsl/remark';
 
 const mapViews: MapViewDefinition[] = [
   {

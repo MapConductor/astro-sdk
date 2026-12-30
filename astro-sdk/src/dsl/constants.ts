@@ -1,3 +1,3 @@
-/** Shared by the build (remark plugin) and the browser (interpreter). */
-export const DSL_LANG = 'mapconductor';
+export { DSL_LANG } from '@mapconductor/js-map-dsl';
+/** The `<script type>` that carries a block's program to the browser (astro-sdk's own). */
 export const DSL_SCRIPT_TYPE = 'application/mapconductor+json';
