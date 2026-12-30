@@ -336,6 +336,11 @@ export function toParam(v: Value, type: ValueType, pos: Pos, ctx: EvalContext): 
       const { imageUrl, ...options } = objParams(v, pos, ctx);
       return { $mc: 'ImageIcon', v: [imageUrl, options] };
     }
+    case 'screenPosition': {
+      const words = typeof v === 'string' ? v.trim().split(/\s+/) : [];
+      const ok = words.length === 2 && ['left', 'center', 'right'].includes(words[0]!) && ['top', 'center', 'bottom'].includes(words[1]!);
+      return ok ? words.join(' ') : bad('a place such as "right top": "<left|center|right> <top|center|bottom>"');
+    }
     case 'offset':
       if (!isK(v, 'obj') || v.name !== 'Offset') return bad('Offset(x, y)');
       return { x: toParam(v.args.x, 'number', pos, ctx), y: toParam(v.args.y, 'number', pos, ctx) };

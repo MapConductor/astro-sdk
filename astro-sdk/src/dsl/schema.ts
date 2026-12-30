@@ -18,6 +18,8 @@ export type ValueType =
   | 'color'
   | 'dp'
   | 'icon'
+  /** `"right top"`: a place on the map, as `"<left|center|right> <top|center|bottom>"`. */
+  | 'screenPosition'
   /** `Offset(x, y)`: a point on an image, as fractions of its width and height. */
   | 'offset'
   | 'animation'
@@ -109,6 +111,17 @@ export interface MapViewDefinition {
 const shape = { strokeColor: 'color', strokeWidth: 'dp', zIndex: 'int', clickable: 'bool' } as const;
 
 export const ELEMENTS: Record<string, ElementDef> = {
+  /**
+   * A round button over the map that puts it back as the block wrote it: the
+   * initial camera and design, every var as declared (so the elements' params
+   * too). Not an Android element: a map in a document needs a way back.
+   */
+  ResetButton: {
+    tag: 'mc-reset-button',
+    props: { position: 'screenPosition', label: 'string' },
+    required: [],
+    events: {},
+  },
   Marker: {
     tag: 'mc-marker',
     props: {

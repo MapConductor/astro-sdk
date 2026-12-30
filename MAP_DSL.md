@@ -131,6 +131,7 @@ MapLibreMapView(
 | `GroundImage` | `id` `bounds` `imageUrl`（ファイル: 相対パスはドキュメントから） `opacity` `clickable` | `onClick { event -> }` |
 | `RasterLayer` | `id` `source` `opacity` `visible` `zIndex` | — |
 | `InfoBubble` | `marker` または `position`、`content { … }` | — |
+| `ResetButton` | `position`（`"right top"` など横と縦の 2 語。既定 `"right top"`） `label`（ツールチップと読み上げ名。既定 `"Reset the map"`） | — |
 
 - 図形の `onClick` は Android と同じく `PolylineEvent` などを渡す（2026-12-30）: `event.clicked` が押した場所、
   `event.state` が押された図形（`event.state.id`）。マーカーの `onClick` は Android と同じく `MarkerState` をそのまま渡す。
@@ -147,6 +148,11 @@ MapLibreMapView(
   （`{ apiKey: 'PUBLIC_ARCGIS_API_KEY' }`）により、ビルドがサイトの `.env` / `.env.local` / `.env.<mode>` / 環境変数から読み、地図の params に入れる。
   読むのは `PUBLIC_` の変数だけ（ブラウザに届く値。ArcGIS の Web 地図ではキーはどのみちブラウザに届くので、配信元の制限で守る）。
   デザインは `ArcGISDesign.Streets` など。
+- `ResetButton`（2026-12-31）は Android に無い要素。文書の中の地図は読む人の操作で書いた状態から変わるので、戻す手段を置く。
+  地図の上に丸い矢印のボタンを出し、押すと地図ビューの `reset()` を呼ぶ: 最初のカメラとデザインに戻し、`mc-reset` イベントを送る。
+  インタプリタはそれを受けて全 `var` を宣言の値に戻して描き直す（描き直しは全要素に params を渡し直すので、ドラッグしたマーカーも戻る）。
+  `showReset = true` のような地図ビューの設定にしなかったのは、プロバイダの既定 UI（ArcGIS は左上のズームなど）と重ならない場所を文書が選べるようにするため。
+  下の段は帰属表示の行の上に置く。`<script>` で足したものは、ページが `mc-reset` を受けて自分で戻す。
 - 地図ビューの設定は v1 では `cameraPosition` と `mapDesign`（例: `MapLibreDesign.OsmBrightJa`）だけ（2026-12-29 決定）。UI 設定・カメラ制限・タイリングなどは入れない。`mapDesign` も `cameraPosition` と同じく初期値で、評価し直しても当て直さない。
 - InfoBubble の `contentPadding` / `cornerRadius` / `tailSize` は DSL では公開しない。同じ原則により、
   `bubbleColor` / `borderColor` / `borderWidth` も公開せず、装飾はホスト側に委ねる。

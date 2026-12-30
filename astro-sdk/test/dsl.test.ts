@@ -529,3 +529,15 @@ test('map views: a param from the environment (an API key), not from the Markdow
   assert.match(html({ PUBLIC_TEST_KEY: 'k-123' }), /&quot;apiKey&quot;:&quot;k-123&quot;/);
   assert.doesNotMatch(html(), /apiKey/);
 });
+
+test('ResetButton: an element over the map, its place checked at build', () => {
+  const html = buildMap('MapLibreMapView {\n    ResetButton { position = "left bottom" }\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, () => [])
+    .map((n) => n.value ?? '').join('');
+  assert.match(html, /<mc-reset-button [^>]*params="\{&quot;position&quot;:&quot;left bottom&quot;\}"/);
+  assert.match(buildMap('MapLibreMapView {\n    ResetButton {}\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, () => [])
+    .map((n) => n.value ?? '').join(''), /<mc-reset-button /);
+  assert.throws(
+    () => buildMap('MapLibreMapView {\n    ResetButton { position = "top left" }\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews }, () => []),
+    /"<left\|center\|right> <top\|center\|bottom>"/,
+  );
+});

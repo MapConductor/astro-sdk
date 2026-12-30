@@ -150,6 +150,20 @@ class MapScript {
       }
       onMapClick?.(point);
     };
+    // ResetButton (MapViewElement.reset()): every var as declared, then the
+    // elements as the block says (a render gives every element its params again).
+    map.addEventListener('mc-reset', () => this.reset());
+    this.render();
+  }
+
+  reset(): void {
+    this.ctx.vars.clear();
+    try {
+      initVars(this.program, this.ctx);
+    } catch (e) {
+      console.error(`MapConductor: ${this.map.id}:`, e instanceof Error ? e.message : e);
+      return;
+    }
     this.render();
   }
 

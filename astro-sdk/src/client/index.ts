@@ -38,6 +38,7 @@ import {
 } from './overlays';
 import { InfoBubbleElement, setMarkerResolver } from './InfoBubbleElement';
 import { MAP_HOST_ATTR } from './scope';
+import { ResetButtonElement } from './ResetButtonElement';
 import type { AddProgressCallbacks } from './AddProgress';
 import type { MapViewElement } from './MapViewElement';
 
@@ -54,6 +55,7 @@ function define(name: string, ctor: CustomElementConstructor): void {
 }
 
 // Order does not matter: an overlay finds its map through scopeFor(), not the map's element class.
+define('mc-reset-button', ResetButtonElement);
 define('mc-marker', marker.element);
 define('mc-markers', defineCollectionElement(markerKind));
 define('mc-circle', circle.element);
@@ -133,3 +135,4 @@ export { MapLayerElement, withMapController } from './MapLayerElement';
 export { OwnedOverlays } from '@mapconductor/js-sdk-core';
 export { AddProgress } from './AddProgress';
 export { registerCodec, decodeParams, type Codec } from '../codec';
+export { ResetButtonElement, type ResetButtonParams } from './ResetButtonElement';

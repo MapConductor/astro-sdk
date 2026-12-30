@@ -23,6 +23,8 @@ MapLibreMapView {
     var station = ImageIcon("./pin-red.png", iconSize = 48.dp, anchor = Offset(0.5, 1.0))
     var color = "red"
 
+    ResetButton {}
+
     Marker {
         id = "station"
         position = (35.6812, 139.7671)
