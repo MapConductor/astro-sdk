@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "astro": "^7.5.2",
-    "maplibre-gl": "^6.17.0",
+    "maplibre-gl": "^6.23.1",
     "typescript": "^5.9.3"
   }
 }
