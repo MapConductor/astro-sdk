@@ -10,7 +10,7 @@ order: 2
 
 ```mapconductor show-code
 MapLibreMapView {
-    cameraPosition = MapCameraPosition(position = (37.7965, -122.4862), zoom = 13)
+    cameraPosition = MapCameraPosition(position = (37.7950, -122.4700), zoom = 13)
 
     var selected = "golden-gate-park"
 
