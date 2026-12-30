@@ -5,6 +5,7 @@ import {
   VectorStyleSupportKey,
   createRasterLayerState,
   type AttributionRule,
+  type GeoPoint,
   type RasterLayerState,
   type VectorStyleSupport,
 } from '@mapconductor/js-sdk-core';
@@ -14,12 +15,15 @@ import {
   PMTilesSources,
   VectorTileProvider,
   devicePixelRatioClamped,
+  geoPackageFeatureAt,
+  serveGeoPackages,
   servePMTiles,
   styleAttributions,
   styleText,
+  type VectorTileFeature,
 } from '@mapconductor/js-vectortile';
 import { NO_STYLE_RULES, type StyleRules } from '@mapconductor/js-vectorstyle';
-import { MapLayerElement, type MapViewElement, type MapViewScope } from '@mapconductor/astro-sdk/client';
+import { MapLayerElement, withMapController, type MapViewElement, type MapViewScope } from '@mapconductor/astro-sdk/client';
 
 /** What `<VectorTileLayer>` writes: react-vectortile / vue-vectortile's props, as initial values. */
 export interface VectorTileLayerParams {
@@ -30,12 +34,20 @@ export interface VectorTileLayerParams {
   tileSize?: number;
   opacity?: number;
   visible?: boolean;
+  /**
+   * Where the ground sits among the map's raster layers (higher is above); the
+   * labels are 1000 above it. As react-vectortile's / android-vectortile's
+   * `zIndex`; not used when the map draws the style itself (`asBasemap`).
+   */
+  zIndex?: number;
   maxZoom?: number;
   headers?: Record<string, string>;
   asBasemap?: boolean;
 }
 
 const clamp = (value: number): number => Math.min(1, Math.max(0, value));
+/** How far above the ground the labels are drawn (react-vectortile's LABEL_Z_OFFSET). */
+const LABEL_Z_OFFSET = 1000;
 
 /**
  * `<mc-vector-tile-layer>`: vue-vectortile's / react-vectortile's
@@ -53,6 +65,22 @@ const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParams> {
   /** Reasons the style may not render as intended (vue-vectortile's `onDiagnostics`). */
   onDiagnostics: ((messages: string[]) => void) | null = null;
+
+  /**
+   * The feature of a `geopackage://` source a map click hits, and where
+   * (react-vectortile's / android-vectortile's `onClick`). Read after the map's
+   * own onMapClick, which still runs: the layer does not take the click.
+   */
+  get onClick(): ((feature: VectorTileFeature, position: GeoPoint) => void) | null { return this.clickHandler; }
+  set onClick(next: ((feature: VectorTileFeature, position: GeoPoint) => void) | null) {
+    this.clickHandler = next;
+    this.listenToClicks();
+  }
+  /** Tells the DSL interpreter that this element reads map clicks itself (asynchronously). */
+  readonly handlesMapClicks = true;
+  private clickHandler: ((feature: VectorTileFeature, position: GeoPoint) => void) | null = null;
+  private undoClicks: (() => void) | null = null;
+  private clickGeneration = 0;
 
   private overrides: Partial<VectorTileLayerParams> = {};
   private readonly routeId = `vectortile-${Math.random().toString(36).slice(2, 10)}`;
@@ -74,6 +102,8 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
   private timers = new Set<ReturnType<typeof setTimeout>>();
   /** The direct path's undo (clearStyle + PMTiles release), while it is in use. */
   private directCleanup: (() => void) | null = null;
+  /** The routes serving the `geopackage://` sources of the style drawn now (raster path). */
+  private geoPackageReleases: (() => void)[] = [];
 
   // ---- props (Vue's props; a setter is the prop changing) ----
 
@@ -103,6 +133,11 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
   get visible(): boolean { return this.value('visible') ?? true; }
   set visible(next: boolean) {
     this.overrides.visible = next;
+    this.pushAppearance();
+  }
+  get zIndex(): number { return this.value('zIndex') ?? 0; }
+  set zIndex(next: number) {
+    this.overrides.zIndex = next;
     this.pushAppearance();
   }
   get asBasemap(): boolean { return this.value('asBasemap') ?? false; }
@@ -136,10 +171,37 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
 
   protected attach(_scope: MapViewScope, _map: MapViewElement): void {
     this.rebuild();
+    this.listenToClicks();
   }
 
   protected detach(scope: MapViewScope, _map: MapViewElement): void {
+    this.undoClicks?.();
+    this.undoClicks = null;
     this.teardown(scope);
+  }
+
+  /** Map clicks reach `onClick` while it is set and the layer is on a map. */
+  private listenToClicks(): void {
+    this.undoClicks?.();
+    this.undoClicks = null;
+    const map = this.mapElement;
+    if (!this.clickHandler || !map) return;
+    this.undoClicks = withMapController(map, (controller) =>
+      controller.addMapClickObserver?.((point) => this.featureClick(point)) ?? (() => {}),
+    );
+  }
+
+  private featureClick(point: GeoPoint): void {
+    const style = this.styleDocument;
+    const zoom = this.mapState?.cameraPosition.zoom;
+    if (style === undefined || zoom === undefined) return;
+    // Only the latest click is answered.
+    const generation = ++this.clickGeneration;
+    void geoPackageFeatureAt(style, this.headers, point.longitude, point.latitude, zoom)
+      .then((feature) => {
+        if (feature && generation === this.clickGeneration) this.clickHandler?.(feature, point);
+      })
+      .catch((error: unknown) => this.report([`the clicked feature could not be read: ${String(error)}`]));
   }
 
   // ---- what the Vue watches do ----
@@ -166,6 +228,26 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
     const compiled = await compileStyle(await styleText(document), json);
     if (compiled.diagnostics.length > 0) this.report([...compiled.diagnostics]);
     return compiled.style as object;
+  }
+
+  /**
+   * The style with its `geopackage://` sources served from the local tile
+   * server. A style given by URL (a ```mapconductor block's `style` file) is
+   * read first: serveGeoPackages looks for the sources in the document itself.
+   * A style that names no GeoPackage is handed on as it came.
+   */
+  private async servingGeoPackages(
+    document: string | object,
+    tileServer: ReturnType<typeof TileServerRegistry.get>,
+    releases: (() => void)[],
+  ): Promise<string | object> {
+    let style = document;
+    if (typeof style === 'string' && !/^\s*\{/.test(style)) {
+      const text = await styleText(style);
+      if (!text.includes('geopackage:')) return document;
+      style = JSON.parse(text) as object;
+    }
+    return serveGeoPackages(style, this.headers, tileServer, releases, (m) => this.report(m));
   }
 
   private get preference() {
@@ -211,6 +293,7 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
     tileServer.unregister(this.labelRoute);
     this.provider?.dispose();
     this.provider = null;
+    this.geoPackageReleases.splice(0).forEach((done) => done());
     this.directCleanup?.();
     this.directCleanup = null;
   }
@@ -224,8 +307,16 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
       tileServer.startServiceWorker('/tile-sw.js');
       await tileServer.waitForController();
       if (generation !== this.generation) return;
+      // `geopackage://` sources: the file's feature tables, cut into tiles on the local tile server.
+      const releases: (() => void)[] = [];
+      const style = await this.servingGeoPackages(await this.drawnStyle(), tileServer, releases);
+      if (generation !== this.generation) {
+        releases.forEach((done) => done());
+        return;
+      }
+      this.geoPackageReleases = releases;
       const created = await VectorTileProvider.create({
-        style: await this.drawnStyle(),
+        style,
         tileSize: this.pixelTileSize,
         displayTileSize: this.cssTileSize,
         cacheBytes: 48 * 1024 * 1024,
@@ -272,10 +363,11 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
     this.appliedKey = this.drawnKey;
     void this.drawnStyle()
       .then(async (document) => {
-        // `pmtiles://` sources are read here and served from the local tile server.
-        const shown = PMTilesSources.mayName(document)
-          ? await servePMTiles(document, this.headers, tileServer, releases)
-          : document;
+        // `pmtiles://` and `geopackage://` sources are read here and served from the local tile server.
+        const withGeoPackages = await this.servingGeoPackages(document, tileServer, releases);
+        const shown = PMTilesSources.mayName(withGeoPackages)
+          ? await servePMTiles(withGeoPackages, this.headers, tileServer, releases)
+          : withGeoPackages;
         if (generation !== this.generation) {
           release();
           return;
@@ -319,9 +411,16 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
     if (!current || this.appliedKey === key) return;
     this.appliedKey = key;
     const generation = this.generation;
+    const releases: (() => void)[] = [];
+    const tileServer = TileServerRegistry.get();
     this.drawnStyle()
+      .then((document) => this.servingGeoPackages(document, tileServer, releases))
       .then((document) => current.setStyle(document))
       .then((diagnostics: string[]) => {
+        // The routes the previous style read from go once the tiles drawn from them are replaced.
+        const previous = this.geoPackageReleases;
+        this.geoPackageReleases = releases;
+        setTimeout(() => previous.forEach((done) => done()), HANDOVER_MS);
         // A later restyle supersedes this one; a rebuild drops it.
         if (generation !== this.generation || this.appliedKey !== key) return;
         if (diagnostics.length > 0) this.report(diagnostics);
@@ -360,7 +459,7 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
       source: this.source(this.groundRoute, `s${version}`),
       opacity: clamp(this.opacity),
       visible: this.visible,
-      zIndex: 0,
+      zIndex: this.zIndex,
     });
     this.grounds = [...this.grounds, next];
     scope.rasterLayerCollector.add(next);
@@ -387,7 +486,7 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
       source: this.source(this.labelRoute, key),
       opacity: clamp(this.opacity),
       visible: this.visible,
-      zIndex: 1000 + this.labelDepth,
+      zIndex: this.zIndex + LABEL_Z_OFFSET + this.labelDepth,
     });
     this.labels = [...this.labels, next];
     scope.rasterLayerCollector.add(next);
@@ -414,5 +513,7 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
       state.opacity = opacity;
       state.visible = shown;
     }
+    for (const state of this.grounds) state.zIndex = this.zIndex;
+    this.labels.forEach((state, i) => { state.zIndex = this.zIndex + LABEL_Z_OFFSET + this.labelDepth - (this.labels.length - 1 - i); });
   }
 }

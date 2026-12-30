@@ -10,6 +10,8 @@ interface Props {
   /** Id of the map, when this is written outside it. */
   map?: string;
   features?: KMLFeatureData[];
+  /** A KML file the element fetches and parses (when `features` is not given). */
+  source?: string;
   tileSize?: number;
   trackFeatureUpdates?: boolean;
   /** Initial layer style (KMLLayerState's fields). Colors are 0xAARRGGBB numbers. */

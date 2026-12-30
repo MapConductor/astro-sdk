@@ -48,3 +48,7 @@
 [submodule "js-vectorstyle"]
 	path = js-vectorstyle
 	url = git@github.com:mapconductor/js-vectorstyle.git
+[submodule "js-geopackage"]
+	path = js-geopackage
+	url = git@github.com:MapConductor/js-geopackage.git
+	branch = develop

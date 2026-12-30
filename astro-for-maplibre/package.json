@@ -5,20 +5,32 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./dsl": "./src/dsl.ts"
   },
-  "files": ["src"],
-  "keywords": ["maps", "maplibre", "astro", "astro-component", "withastro"],
+  "mapconductor": {
+    "dsl": "./dsl"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "maps",
+    "maplibre",
+    "astro",
+    "astro-component",
+    "withastro"
+  ],
   "author": "MapConductor",
   "license": "Apache-2.0",
   "dependencies": {
     "@mapconductor/astro-sdk": "^0.1.0",
     "@mapconductor/js-for-maplibre": "^0.6.0",
-    "@mapconductor/js-sdk-core": "^0.5.0"
+    "@mapconductor/js-sdk-core": "^0.5.0",
+    "maplibre-gl": "^6.17.0"
   },
   "peerDependencies": {
-    "astro": ">=5.0.0",
-    "maplibre-gl": ">=6.17.0 <7"
+    "astro": ">=5.0.0"
   },
   "devDependencies": {
     "astro": "^7.5.2",
