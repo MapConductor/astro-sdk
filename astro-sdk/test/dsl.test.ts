@@ -474,3 +474,19 @@ test('bubble values: {{ var.path }} shows a var (only that), refreshed with the 
   const text = 'a {{ x }}\n```\n{{ y }}\n```\nb `{{ z }}` {{ w }}';
   assert.deepEqual(valueRefs(withoutCode(text)).map((r) => r.path), ['x', 'w']);
 });
+
+test('style files: resolved as a style (its references by the build), written as a literal', () => {
+  const layer = { tag: 'mc-vector-tile-layer', props: { style: 'style' as const, zIndex: 'int' as const }, required: [['style']], events: {} };
+  const kinds: string[] = [];
+  const nodes = buildMap('MapLibreMapView {\n    VectorTileLayer { style = "./a.style.json"; zIndex = 1 }\n}', { path: '/d/p.md', fenceLine: 0, index: 0 }, {
+    mapViews,
+    elements: { VectorTileLayer: layer },
+    resolveAsset: (path, _doc, kind) => { kinds.push(kind); return `/_mapconductor/h/${path.slice(2)}`; },
+  }, () => []);
+  assert.ok(kinds.length > 0 && kinds.every((k) => k === 'style'), kinds.join());
+  assert.match(nodes.map((n) => n.value ?? '').join(''), /&quot;style&quot;:&quot;\/_mapconductor\/h\/a.style.json&quot;/);
+  assert.throws(
+    () => buildMap('MapLibreMapView {\n    var s = "./a.json"\n    VectorTileLayer { style = s }\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews, elements: { VectorTileLayer: layer } }, () => []),
+    /style is a file, written as a string/,
+  );
+});

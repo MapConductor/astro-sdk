@@ -131,6 +131,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.kmz': 'application/vnd.google-earth.kmz',
   '.csv': 'text/csv',
   '.pmtiles': 'application/octet-stream',
+  '.gpkg': 'application/geopackage+sqlite3',
 };
 
 /**
@@ -158,15 +159,62 @@ class Assets {
     }
   }
 
-  resolve(path: string, documentPath: string | undefined): string {
+  resolve(path: string, documentPath: string | undefined, kind: 'file' | 'style' = 'file'): string {
     if (/^https?:\/\//i.test(path) || path.startsWith('/')) return path;
     if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(path)) throw new Error(`"${path}": a file is a path relative to the document or an http(s) URL`);
     if (!documentPath) throw new Error(`"${path}": a relative path needs the document's location`);
     const file = resolve(dirname(documentPath), path);
     if (!existsSync(file) || !statSync(file).isFile()) throw new Error(`"${path}": no such file (${file})`);
+    return kind === 'style' ? this.serveStyle(file) : this.serve(file);
+  }
+
+  private serve(file: string): string {
     const served = `${ASSET_DIR}/${hashOf(file)}/${basename(file)}`;
     if (this.files.get(served) !== file) {
       this.files.set(served, file);
+      this.save();
+    }
+    return `${this.base}${served}`;
+  }
+
+  /**
+   * A style.json, with its relative references resolved from its own folder:
+   * `geopackage://` / `pmtiles://` / plain source URLs, tile URLs, glyphs and
+   * sprite. Served as a file of its own (written to the cache directory).
+   */
+  private serveStyle(file: string): string {
+    let style: Record<string, unknown>;
+    try {
+      style = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    } catch (e) {
+      throw new Error(`${file}: not a style.json (${e instanceof Error ? e.message : e})`);
+    }
+    const from = (ref: unknown): unknown => {
+      if (typeof ref !== 'string') return ref;
+      const m = /^(geopackage:\/\/|pmtiles:\/\/)?(.*)$/.exec(ref)!;
+      const target = m[2]!;
+      if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(target) || target.startsWith('/') || target === '') return ref;
+      // A template ({z}, {fontstack}) cannot be one file: kept as written.
+      if (/[{}]/.test(target)) return ref;
+      return `${m[1] ?? ''}${this.resolve(target, file)}`;
+    };
+    for (const source of Object.values((style.sources ?? {}) as Record<string, Record<string, unknown>>)) {
+      if (source.url !== undefined) source.url = from(source.url);
+      if (Array.isArray(source.tiles)) source.tiles = source.tiles.map(from);
+      if (source.data !== undefined) source.data = from(source.data);
+    }
+    if (typeof style.sprite === 'string') style.sprite = from(style.sprite);
+    const text = JSON.stringify(style);
+    const hash = createHash('sha256').update(text).digest('hex').slice(0, 12);
+    if (!this.store) throw new Error('the cache directory is not known yet');
+    const generated = join(dirname(this.store), 'mapconductor-styles', `${hash}.json`);
+    if (!existsSync(generated)) {
+      mkdirSync(dirname(generated), { recursive: true });
+      writeFileSync(generated, text);
+    }
+    const served = `${ASSET_DIR}/${hash}/${basename(file)}`;
+    if (this.files.get(served) !== generated) {
+      this.files.set(served, generated);
       this.save();
     }
     return `${this.base}${served}`;
@@ -188,6 +236,51 @@ class Assets {
       console.warn('[@mapconductor/astro-sdk] could not save the list of files:', e);
     }
   }
+}
+
+/**
+ * A served file, with HTTP Range (a GeoPackage or a PMTiles archive is read a
+ * part at a time) and an ETag (the readers check that the file did not change
+ * between reads). The build's files are served by Astro's own server.
+ */
+async function sendFile(
+  file: string,
+  range: string | undefined,
+  ifNoneMatch: string | undefined,
+  res: { statusCode: number; setHeader(name: string, value: string): void; end(body?: Uint8Array | string): void },
+): Promise<void> {
+  const body = await readFile(file);
+  const etag = `"${hashOf(file)}"`;
+  res.setHeader('Content-Type', CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream');
+  res.setHeader('Accept-Ranges', 'bytes');
+  res.setHeader('ETag', etag);
+  res.setHeader('Access-Control-Expose-Headers', 'ETag, Content-Range, Content-Length');
+  if (ifNoneMatch === etag && !range) {
+    res.statusCode = 304;
+    res.end();
+    return;
+  }
+  const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range.trim()) : null;
+  if (range && m && (m[1] || m[2])) {
+    const size = body.length;
+    let start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+    let end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (!m[1]) end = size - 1;
+    if (start >= size || start > end) {
+      res.statusCode = 416;
+      res.setHeader('Content-Range', `bytes */${size}`);
+      res.end();
+      return;
+    }
+    start = Math.max(0, start);
+    res.statusCode = 206;
+    res.setHeader('Content-Range', `bytes ${start}-${end}/${size}`);
+    res.setHeader('Content-Length', String(end - start + 1));
+    res.end(body.subarray(start, end + 1));
+    return;
+  }
+  res.setHeader('Content-Length', String(body.length));
+  res.end(body);
 }
 
 const hashOf = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
@@ -260,7 +353,7 @@ export default function mapconductor(options: MapConductorOptions = {}): AstroIn
         const plugin: MapConductorPluginOptions = {
           mapViews: found.mapViews,
           elements: found.elements,
-          resolveAsset: (path, documentPath) => assets.resolve(path, documentPath),
+          resolveAsset: (path, documentPath, kind) => assets.resolve(path, documentPath, kind),
         };
         await registerMarkdownPlugin(config.markdown.processor as MarkdownProcessorConfig | undefined, plugin, updateConfig);
         injectScript('page', loaderScript(found));
@@ -273,14 +366,22 @@ export default function mapconductor(options: MapConductorOptions = {}): AstroIn
         server.middlewares.use(`/${ASSET_DIR}/`, async (req, res, next) => {
           const file = assets.fileOf(`${ASSET_DIR}${decodeURIComponent((req.url ?? '').split('?')[0])}`);
           if (!file) return next();
-          res.setHeader('Content-Type', CONTENT_TYPES[extname(file).toLowerCase()] ?? 'application/octet-stream');
-          res.end(await readFile(file));
+          await sendFile(file, req.headers.range, req.headers['if-none-match'], res);
         });
       },
       'astro:build:done': async ({ dir }) => {
         const out = fileURLToPath(dir);
         await writeFile(join(out, SW_PATH.slice(1)), await readFile(tileServiceWorkerFile()));
-        for (const served of await servedIn(out)) {
+        // The pages' files, and the files their styles name (a style's GeoPackage, say).
+        const wanted = [...(await servedIn(out))];
+        for (let i = 0; i < wanted.length; i++) {
+          const file = wanted[i]!.endsWith('.json') ? assets.fileOf(wanted[i]!) : null;
+          if (!file) continue;
+          for (const m of readFileSync(file, 'utf8').matchAll(new RegExp(`/(${ASSET_DIR}/[0-9a-f]{12}/[^"'&<>?#\\s]+)`, 'g'))) {
+            if (!wanted.includes(m[1]!)) wanted.push(m[1]!);
+          }
+        }
+        for (const served of wanted) {
           const file = assets.fileOf(served);
           if (!file) {
             console.warn(`[@mapconductor/astro-sdk] /${served} is named by a page but its file is gone or changed`);

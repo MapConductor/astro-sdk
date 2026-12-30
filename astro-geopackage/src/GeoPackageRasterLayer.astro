@@ -1,0 +1,17 @@
+---
+// GeoPackageRasterLayer: react-geopackage's GeoPackageRasterLayer. The props
+// are initial values; a script changes them through getGeoPackageRasterLayer(id)
+// (`.url`, `.table`, `.opacity`, ...) and listens with `.onError = (error) => ...`.
+// The feature tables go to VectorTileLayer as a `geopackage://` source instead.
+import { encodeParams } from '@mapconductor/astro-sdk/codec';
+import type { GeoPackageRasterLayerParams } from './GeoPackageRasterLayerElement';
+
+interface Props extends GeoPackageRasterLayerParams {
+  id?: string;
+  /** Id of the map, when this is written outside it. */
+  map?: string;
+}
+const { id, map, ...params } = Astro.props;
+---
+<mc-geopackage-raster-layer id={id} map={map} params={encodeParams(params)} hidden></mc-geopackage-raster-layer>
+<script>import '@mapconductor/astro-geopackage/client';</script>

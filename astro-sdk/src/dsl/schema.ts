@@ -32,7 +32,13 @@ export type ValueType =
    * A data file: a URL, or a path relative to the Markdown document, which the
    * build serves as a file of the site. Written as a string literal.
    */
-  | 'asset';
+  | 'asset'
+  /**
+   * A MapLibre style (style.json): a file as `asset`, whose relative references
+   * (`geopackage://./x.gpkg`, `pmtiles://./x.pmtiles`, tile URLs, glyphs,
+   * sprite) are resolved from the style's own folder by the build.
+   */
+  | 'style';
 
 /**
  * What an event hands its handler. `event`: a shape's click, Android's

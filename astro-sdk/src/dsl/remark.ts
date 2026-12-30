@@ -48,7 +48,7 @@ export interface MapConductorPluginOptions {
    * An `asset` value -> the URL the element gets: the integration serves a
    * file next to the document. Throws when there is no such file.
    */
-  resolveAsset?: (path: string, documentPath: string | undefined) => string;
+  resolveAsset?: (path: string, documentPath: string | undefined, kind: 'file' | 'style') => string;
 }
 
 const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -211,15 +211,16 @@ export function buildMap(
   let mapView: MapViewDefinition;
   const elements = { ...ELEMENTS, ...options.elements };
   const resolvedAssets = new Map<string, string>();
-  const resolveAsset = (path: string, pos: Pos) => {
-    let url = resolvedAssets.get(path);
+  const resolveAsset = (path: string, pos: Pos, kind: 'file' | 'style') => {
+    const key = `${kind}\u0000${path}`;
+    let url = resolvedAssets.get(key);
     if (url === undefined) {
       try {
-        url = options.resolveAsset ? options.resolveAsset(path, where.path) : path;
+        url = options.resolveAsset ? options.resolveAsset(path, where.path, kind) : path;
       } catch (e) {
         throw new MapDslError(e instanceof Error ? e.message : String(e), pos);
       }
-      resolvedAssets.set(path, url);
+      resolvedAssets.set(key, url);
     }
     return url;
   };
@@ -288,7 +289,10 @@ export function buildMap(
       const def = elements[node.name];
       if (!(node.name in ELEMENTS)) used[node.name] = def;
       for (const prop of node.props) {
-        if (def.props[prop.name] === 'asset' && prop.value.t === 'str') prop.value.v = resolvedAssets.get(prop.value.v) ?? prop.value.v;
+        const type = def.props[prop.name];
+        if ((type === 'asset' || type === 'style') && prop.value.t === 'str') {
+          prop.value.v = resolvedAssets.get(`${type === 'style' ? 'style' : 'file'}\u0000${prop.value.v}`) ?? prop.value.v;
+        }
       }
     });
     const payload = { mapId, program: shipped, elements: used };

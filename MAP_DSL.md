@@ -376,8 +376,20 @@ GeoJSONLayer {
   インタプリタも入れ子のまま足す・消す。`mapScope: true` の要素は子の地図スコープになる（`data-mc-map`、
   クラスタグループのコンポーネントと同じ）。
 - いまある拡張の定義: `GeoJSONLayer` / `KMLLayer`（`source`、`onClick { feature, position -> }`）、
-  `HeatmapOverlay { HeatmapPoint }`、`PMTilesRasterLayer`（`url` はファイル、`attribution` は 1 行の Markdown）、
-  `MarkerClusterGroup { Marker }`（値で渡せる設定だけ。`clusterIconProvider` などの関数は入れない）。
+  `HeatmapOverlay { HeatmapPoint }`、`PMTilesRasterLayer` / `GeoPackageRasterLayer`（`url` はファイル、`attribution` は
+  1 行の Markdown）、`VectorTileLayer`（`style` はスタイルのファイル）、`MarkerClusterGroup { Marker }`（値で渡せる
+  設定だけ。`clusterIconProvider` などの関数は入れない）。
+- **スタイルのファイル**（`VectorTileLayer` の `style`、値の型 `style`、2026-12-30）: style.json をドキュメントの隣に
+  置き、相対パスで書く。ビルドは style.json の中の相対の参照（`geopackage://./x.gpkg`、`pmtiles://./x.pmtiles`、
+  ソースの `url` / `tiles` / `data`、`sprite`）をそのファイルの場所から解決して書き換え、書き換えた style を別の
+  ファイルとして配る。`{z}` などのひな形と、`http(s)://`・`/` で始まるものはそのまま。style が名指しするファイル
+  もビルドの出力にコピーする。
+- **GeoPackage**: 画像タイルの表は `GeoPackageRasterLayer`（`astro-geopackage`、React の `GeoPackageRasterLayer`
+  の移植）、地物の表は `VectorTileLayer` で `geopackage://` のソースを持つ style。`astro-vectortile` に React で
+  入っていた GeoPackage 対応と `zIndex` を移植した。URL で渡された style は読んでから `geopackage://` を探す
+  （`serveGeoPackages` は style の中身を見るため）。
+- **Range**: GeoPackage と PMTiles はファイルの一部ずつを読む。dev のファイル配信は Range（206）と ETag に対応
+  する。ビルドの出力は Astro（や配信先）のサーバーが返す。
 - **ファイルとキャッシュ**: Astro は変わっていないコンテンツコレクションの項目を描き直さない。そのためビルドの途中で
   解決されないファイルがあるので、解決したファイルの一覧を Astro のキャッシュ（`mapconductor-assets.json`）にも残し、
   ビルドの最後に、出力したページが名指しするファイルだけを、内容のハッシュを確かめてからコピーする。

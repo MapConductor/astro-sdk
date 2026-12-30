@@ -66,7 +66,7 @@ export interface EvalContext {
   /** The elements a block can use: the core's and the extensions'. Default: the core's. */
   elements?: Record<string, ElementDef>;
   /** `asset` values -> the URL the element gets (build time). Default: as written. */
-  resolveAsset?: (path: string, pos: Pos) => string;
+  resolveAsset?: (path: string, pos: Pos, kind: 'file' | 'style') => string;
 }
 
 const elementsOf = (ctx: EvalContext): Record<string, ElementDef> => ctx.elements ?? ELEMENTS;
@@ -365,8 +365,9 @@ export function toParam(v: Value, type: ValueType, pos: Pos, ctx: EvalContext): 
       return parseInt(alpha + hex.slice(0, 6), 16) >>> 0;
     }
     case 'asset':
+    case 'style':
       if (typeof v !== 'string') return bad('a file: a URL or a path relative to the document, as a string');
-      return ctx.resolveAsset ? ctx.resolveAsset(v, pos) : v;
+      return ctx.resolveAsset ? ctx.resolveAsset(v, pos, type === 'style' ? 'style' : 'file') : v;
     case 'markerRef':
       if (typeof v === 'string') return v;
       if (isK(v, 'state') && v.kind === 'Marker') return v.id;
@@ -646,7 +647,7 @@ function checkBlock(
     if (seen.has(prop.name)) throw new MapDslError(`${prop.name} is given twice`, prop.pos);
     seen.add(prop.name);
     const usesVars = checkExpr(prop.value, varNames, new Set(), ctx);
-    if (props[prop.name] === 'asset' && prop.value.t !== 'str') {
+    if ((props[prop.name] === 'asset' || props[prop.name] === 'style') && prop.value.t !== 'str') {
       throw new MapDslError(`${prop.name} is a file, written as a string ("./data.geojson" or a URL)`, prop.pos);
     }
     if (!usesVars) toParam(evalExpr(prop.value, { ctx, locals: new Map() }), props[prop.name], prop.pos, ctx);

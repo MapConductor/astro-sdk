@@ -127,6 +127,54 @@ for (const id of PAGES) {
   await page.close();
 }
 
+// GeoPackage: the tile table and the feature tables of one .gpkg, read in parts (HTTP Range).
+{
+  const { page } = await open('/ja/geopackage/');
+  const ranged = [];
+  page.on('response', (r) => { if (r.url().endsWith('.gpkg')) ranged.push(r.status()); });
+  // What the layer reports (a source it could not read, say).
+  await page.addInitScript(() => {
+    window.__diagnostics = [];
+    customElements.whenDefined('mc-vector-tile-layer').then((C) => {
+      const report = C.prototype.report;
+      C.prototype.report = function (messages) { window.__diagnostics.push(...messages); return report.call(this, messages); };
+    });
+  });
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('mc-geopackage-raster-layer')?.state
+    && document.querySelector('mc-vector-tile-layer')?.rasterStates?.length > 0, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  const g = await page.evaluate(() => {
+    const raster = document.querySelector('mc-geopackage-raster-layer');
+    const vector = document.querySelector('mc-vector-tile-layer');
+    const map = document.querySelector('.mapconductor-map > [data-mc-map]');
+    return {
+      table: raster.geoPackage && { min: raster.geoPackage.minZoom, max: raster.geoPackage.maxZoom },
+      onMap: raster.state ? map.controller.hasRasterLayer(raster.state) : false,
+      vector: vector.rasterStates.map((s) => [s.zIndex, map.controller.hasRasterLayer(s)]),
+      tiles: performance.getEntriesByType('resource').filter((r) => r.name.includes('/__tiles/')).length,
+      diagnostics: window.__diagnostics.filter((m) => /geopackage|could not|failed/i.test(m)),
+    };
+  });
+  ok('geopackage: the feature tables are read (no source errors)', g.diagnostics.length === 0, g.diagnostics);
+  ok('geopackage: the tile table on the map', g.onMap && g.table?.max === 16, g);
+  ok('geopackage: the feature tables drawn above it (VectorTileLayer, zIndex 1)', g.vector.length >= 2 && g.vector.every(([z, on]) => z >= 1 && on), g);
+  ok('geopackage: the file is read in parts (206), not whole', ranged.length > 0 && ranged.every((s) => s === 206), ranged.slice(0, 10));
+  await page.screenshot({ path: `${out}/geopackage.png` });
+  await page.close();
+}
+
+// Vector tiles: a style next to the document, its PMTiles archive read from the server.
+{
+  const { page } = await open('/ja/vector-tile/');
+  await page.waitForFunction(() => document.querySelector('mc-vector-tile-layer')?.rasterStates?.length > 0, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  const v = await page.evaluate(() => document.querySelector('mc-vector-tile-layer').rasterStates.length);
+  ok('vector-tile: the style is drawn (ground and labels)', v >= 2, v);
+  await page.screenshot({ path: `${out}/vector-tile.png` });
+  await page.close();
+}
+
 // Clustering: 40 markers, fewer clusters on the map.
 {
   const { page } = await open('/ja/marker-cluster/');

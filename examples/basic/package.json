@@ -11,11 +11,13 @@
   "dependencies": {
     "@mapconductor/astro-for-maplibre": "*",
     "@mapconductor/astro-geojson": "*",
+    "@mapconductor/astro-geopackage": "*",
     "@mapconductor/astro-heatmap": "*",
     "@mapconductor/astro-kml": "*",
     "@mapconductor/astro-marker-clustering": "*",
     "@mapconductor/astro-pmtiles": "*",
     "@mapconductor/astro-sdk": "*",
+    "@mapconductor/astro-vectortile": "*",
     "@mapconductor/js-sdk-core": "*",
     "astro": "^7.5.2",
     "three": "^0.185.1"
