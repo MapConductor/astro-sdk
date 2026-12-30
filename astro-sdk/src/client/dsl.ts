@@ -11,8 +11,15 @@
  */
 import { createGeoPoint, createGeoRectBounds, type GeoPoint, type MapCameraPosition } from '@mapconductor/js-sdk-core';
 import { decodeParams } from '../codec';
-import { MapDslError, type Event, type Pos, type Program } from '../dsl/ast';
 import {
+  MapDslError,
+  ELEMENTS,
+  MAP_VIEW_EVENTS,
+  type ElementDef,
+  type ValueType,
+  type Event,
+  type Pos,
+  type Program,
   initVars,
   renderChildren,
   runHandler,
@@ -22,9 +29,8 @@ import {
   type Rendered,
   type StateAccess,
   type Value,
-} from '../dsl/evaluate';
+} from '@mapconductor/js-map-dsl';
 import { DSL_SCRIPT_TYPE } from '../dsl/constants';
-import { ELEMENTS, MAP_VIEW_EVENTS, type ElementDef, type ValueType } from '../dsl/schema';
 import './index';
 
 type Json = Record<string, unknown>;

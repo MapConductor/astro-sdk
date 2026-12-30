@@ -1,5 +1,9 @@
 # 地図 DSL（案）
 
+
+> 言語そのもの（読み取り・要素の定義・ビルド時のチェック・評価・吹き出しの Markdown）は 2026-12-31 に
+> `@mapconductor/js-map-dsl`（サブモジュール `js-map-dsl/`）へ移した。docusaurus-sdk と共有する。
+> astro-sdk に残るのは、ブロックを Custom Elements の HTML に書く部分（`src/dsl/remark.ts`）、配信（integration）、ブラウザのインタプリタ（`src/client/dsl.ts`）。
 Markdown の中に地図を書くための記法。2026-12-29 に方向を合意し、議論を踏まえて更新した**文法の案**（未実装）。
 決まったら「未決」を消し、実装の進捗をここに足す。
 

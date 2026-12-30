@@ -5,6 +5,7 @@
   "description": "MapConductor for Astro - the same API as the Android / iOS / React / Vue SDKs",
   "workspaces": [
     "js-sdk-core/",
+    "js-map-dsl/",
     "js-for-maplibre/",
     "js-for-arcgis/",
     "js-geojson/",
@@ -32,7 +33,7 @@
     "examples/*"
   ],
   "scripts": {
-    "build:packages": "npm run build --if-present --workspace @mapconductor/js-sdk-core --workspace @mapconductor/js-vectorstyle --workspace @mapconductor/js-for-maplibre --workspace @mapconductor/js-for-arcgis --workspace @mapconductor/js-icons --workspace @mapconductor/js-icons-jp --workspace @mapconductor/js-icons-us --workspace @mapconductor/js-icons-weather --workspace @mapconductor/js-geojson --workspace @mapconductor/js-kml --workspace @mapconductor/js-heatmap --workspace @mapconductor/js-marker-clustering --workspace @mapconductor/js-pmtiles --workspace @mapconductor/js-geopackage --workspace @mapconductor/js-vectortile",
+    "build:packages": "npm run build --if-present --workspace @mapconductor/js-map-dsl --workspace @mapconductor/js-sdk-core --workspace @mapconductor/js-vectorstyle --workspace @mapconductor/js-for-maplibre --workspace @mapconductor/js-for-arcgis --workspace @mapconductor/js-icons --workspace @mapconductor/js-icons-jp --workspace @mapconductor/js-icons-us --workspace @mapconductor/js-icons-weather --workspace @mapconductor/js-geojson --workspace @mapconductor/js-kml --workspace @mapconductor/js-heatmap --workspace @mapconductor/js-marker-clustering --workspace @mapconductor/js-pmtiles --workspace @mapconductor/js-geopackage --workspace @mapconductor/js-vectortile",
     "dev": "npm run build:packages && npm run dev --workspace @mapconductor/example-astro-basic",
     "check": "npm run check --workspaces --if-present"
   },

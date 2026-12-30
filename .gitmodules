@@ -56,3 +56,7 @@
 	path = js-for-arcgis
 	url = git@github.com:MapConductor/js-for-arcgis.git
 	branch = develop
+[submodule "js-map-dsl"]
+	path = js-map-dsl
+	url = git@github.com:MapConductor/js-map-dsl.git
+	branch = develop
