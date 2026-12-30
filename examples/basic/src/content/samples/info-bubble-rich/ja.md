@@ -29,7 +29,7 @@ MapLibreMapView {
             content {
                 ### Golden Gate Park
 
-                <img src="./golden-gate-park.svg" width="140" alt="Golden Gate Park の風車とチューリップ庭園（イラスト）">
+                <img src="./golden-gate-park.png" width="140" alt="Golden Gate Park">
 
                 東西 5 km の都市公園。美術館や植物園があります。
 
