@@ -140,7 +140,12 @@ for (const id of PAGES) {
   ok('arcgis-map: a 3D and a 2D view, ready, drawn across the map', views.length === 2 && views[0].type === '3d' && views[1].type === '2d' &&
     views.every((v) => v.ready && v.width > 100), views);
   await page.evaluate((id) => document.getElementById(id).scrollIntoView({ block: 'center' }), ids[1]);
-  await page.waitForTimeout(3000);
+  // Click once the 2D view has settled (under load it may still be drawing).
+  await page.waitForFunction((id) => {
+    const view = document.getElementById(id).controller?.holder.map;
+    return view?.ready && view.stationary && !view.updating;
+  }, ids[1], { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(1000);
   await click(page, 35.6812, 139.7671, ids[1], -15);
   const b = await bubbles(page);
   ok('arcgis-map: the 2D marker opens its bubble', b.length === 1 && b[0].startsWith('東京駅'), b);
@@ -196,9 +201,41 @@ for (const id of PAGES) {
 // KML / GeoJSON: a feature click opens its bubble.
 {
   const { page } = await open('/ja/kml-layer/');
-  await click(page, 35.688, 139.744);
-  const b = await bubbles(page);
-  ok('kml-layer: a placemark click opens its bubble', b.length === 1, b);
+  const text = () => page.evaluate(() =>
+    [...document.querySelectorAll('mc-info-bubble')].filter((b) => getComputedStyle(b).visibility === 'visible')
+      .map((b) => b.textContent.trim().replace(/\s+/g, ' ')));
+  // The whole map in the viewport: clicks near its bottom edge must reach it.
+  await page.evaluate(() => document.querySelector('.mapconductor-map').scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(800);
+  await click(page, 34.9986, 135.7792);
+  const point = await text();
+  ok('kml-layer: a point shows its name and ExtendedData in the bubble', point.length === 1 &&
+    point[0].startsWith('八坂の塔（法観寺）（見どころ）') && point[0].includes('五重塔'), point);
+  await click(page, 34.9938, 135.7865);
+  const multi = await text();
+  ok('kml-layer: the second polygon of a MultiGeometry is the same placemark', multi.length === 1 && multi[0].startsWith('清水寺（寺院（境内））'), multi);
+  await click(page, 35.0015, 135.7875); // an empty spot: close the bubble, which may cover the next click
+  await click(page, 34.9976, 135.7804);
+  const route = await text();
+  ok('kml-layer: a route (LineString) is hit too', route.length === 1 && route[0].startsWith('清水坂〜ねねの道（散策路）'), route);
+  await click(page, 35.0027, 135.78215);
+  const park = await text();
+  ok('kml-layer: the park polygon is hit outside its hole', park.length === 1 && park[0].startsWith('円山公園'), park);
+  // Close the park's bubble (it would cover the pond), then zoom in: the click
+  // tolerance is in screen pixels, so the pond must be larger than it.
+  await click(page, 35.0015, 135.7875);
+  const closed = await text();
+  await page.evaluate(() => {
+    const map = document.querySelector('.mapconductor-map > [data-mc-map]');
+    const c = map.state.cameraPosition;
+    return map.controller.moveCamera(c.copy({ position: { latitude: 35.0036, longitude: 135.7813, altitude: 0 }, zoom: 17 }));
+  });
+  await page.waitForTimeout(1500);
+  await click(page, 35.0036, 135.7813);
+  const pond = await text();
+  ok('kml-layer: an empty spot closes the bubble', closed.length === 0, closed);
+  ok('kml-layer: the hole (the pond) is not the park', pond.length === 0, pond);
+  await page.screenshot({ path: `${out}/kml-layer-clicked.png` });
   await page.close();
 }
 
