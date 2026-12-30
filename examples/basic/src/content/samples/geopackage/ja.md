@@ -1,6 +1,6 @@
 ---
 title: GeoPackage
-description: 1 つの .gpkg ファイルから、空中写真のタイルと、建物・道路・線路などの地物を重ねて表示します。
+description: 1 つの .gpkg ファイルから、空中写真のタイルと、建物・道路・線路などの地物を重ねて表示します。地物を押すと、その属性を出します。
 category: extension
 order: 7
 ---
@@ -19,7 +19,10 @@ npm install @mapconductor/astro-geopackage @mapconductor/astro-vectortile
 
 ```mapconductor show-code
 MapLibreMapView {
-    cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 15)
+    cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 16)
+
+    var picked = null
+    var clickedAt = null
 
     GeoPackageRasterLayer {
         url = "./tokyo-station.gpkg"
@@ -30,9 +33,32 @@ MapLibreMapView {
     VectorTileLayer {
         style = "./features.style.json"
         zIndex = 1
+        onClick { feature, position ->
+            picked = feature
+            clickedAt = position
+        }
+    }
+
+    onMapClick { clickedAt = null }
+
+    if (clickedAt != null) {
+        InfoBubble {
+            position = clickedAt
+            content {
+                **{{ picked.sourceLayer }}**（id {{ picked.id }}）
+
+                種類コード {{ picked.properties.ftCode }}・{{ picked.properties.knj }}
+            }
+        }
     }
 }
 ```
+
+建物や道路、線路を押すと、その地物の表の名前（`feature.sourceLayer`）と属性（`feature.properties`）を吹き出しに出します。
+地名（`label`）なら、`knj` に名前が入っています。何もない所を押すと閉じます。
+
+押した地物は、GeoPackage の中の索引（R-tree）を使って、押した地点のまわりだけを読んで探します。
+ファイル全体を読み直すことはありません。押せるのは、スタイルで描いている GeoPackage の表の地物で、上に描かれているものが選ばれます。
 
 ## 地物のスタイル
 

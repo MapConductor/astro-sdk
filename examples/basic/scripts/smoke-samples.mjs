@@ -161,6 +161,12 @@ for (const id of PAGES) {
   ok('geopackage: the feature tables drawn above it (VectorTileLayer, zIndex 1)', g.vector.length >= 2 && g.vector.every(([z, on]) => z >= 1 && on), g);
   ok('geopackage: the file is read in parts (206), not whole', ranged.length > 0 && ranged.every((s) => s === 206), ranged.slice(0, 10));
   await page.screenshot({ path: `${out}/geopackage.png` });
+  // A click on a feature: the GeoPackage's index is read near the point (onClick, after onMapClick).
+  await click(page, 35.6812, 139.7671);
+  await page.waitForTimeout(1500);
+  const picked = await bubbles(page);
+  ok('geopackage: a click on a feature shows its table and attributes', picked.length === 1 && /^(building|road|railway|waterarea|label)（id \d+）/.test(picked[0]), picked);
+  await page.screenshot({ path: `${out}/geopackage-click.png` });
   await page.close();
 }
 

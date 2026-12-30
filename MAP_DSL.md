@@ -388,6 +388,13 @@ GeoJSONLayer {
   の移植）、地物の表は `VectorTileLayer` で `geopackage://` のソースを持つ style。`astro-vectortile` に React で
   入っていた GeoPackage 対応と `zIndex` を移植した。URL で渡された style は読んでから `geopackage://` を探す
   （`serveGeoPackages` は style の中身を見るため）。
+- **`VectorTileLayer` の `onClick { feature, position -> }`**（2026-12-30、全プラットフォーム）: `geopackage://` の
+  ソースの地物のうち、押した地点のもの。style のレイヤーを上から順に、表ごとに 1 回、GeoPackage の索引（R-tree）で
+  地点のまわりだけを読んで当たり判定する（`visibility: none` は飛ばす。同じ表では後の行が上）。読みは非同期なので、
+  地図のクリックは横取りせず（core の `addMapClickObserver`）、地図の `onMapClick` が先に呼ばれ、見つかったら
+  `onClick` が呼ばれる。`feature.sourceLayer`（表の名前）・`feature.id`・`feature.properties` が読める。PMTiles や
+  タイル URL のソースは押せない（地物を読む元が無い）。DSL のインタプリタは、自分でクリックを読む要素
+  （`handlesMapClicks`）には要素の `onClick` を渡す。
 - **Range**: GeoPackage と PMTiles はファイルの一部ずつを読む。dev のファイル配信は Range（206）と ETag に対応
   する。ビルドの出力は Astro（や配信先）のサーバーが返す。
 - **ファイルとキャッシュ**: Astro は変わっていないコンテンツコレクションの項目を描き直さない。そのためビルドの途中で

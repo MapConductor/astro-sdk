@@ -5,6 +5,7 @@ import {
   VectorStyleSupportKey,
   createRasterLayerState,
   type AttributionRule,
+  type GeoPoint,
   type RasterLayerState,
   type VectorStyleSupport,
 } from '@mapconductor/js-sdk-core';
@@ -14,13 +15,15 @@ import {
   PMTilesSources,
   VectorTileProvider,
   devicePixelRatioClamped,
+  geoPackageFeatureAt,
   serveGeoPackages,
   servePMTiles,
   styleAttributions,
   styleText,
+  type VectorTileFeature,
 } from '@mapconductor/js-vectortile';
 import { NO_STYLE_RULES, type StyleRules } from '@mapconductor/js-vectorstyle';
-import { MapLayerElement, type MapViewElement, type MapViewScope } from '@mapconductor/astro-sdk/client';
+import { MapLayerElement, withMapController, type MapViewElement, type MapViewScope } from '@mapconductor/astro-sdk/client';
 
 /** What `<VectorTileLayer>` writes: react-vectortile / vue-vectortile's props, as initial values. */
 export interface VectorTileLayerParams {
@@ -62,6 +65,22 @@ const LABEL_Z_OFFSET = 1000;
 export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParams> {
   /** Reasons the style may not render as intended (vue-vectortile's `onDiagnostics`). */
   onDiagnostics: ((messages: string[]) => void) | null = null;
+
+  /**
+   * The feature of a `geopackage://` source a map click hits, and where
+   * (react-vectortile's / android-vectortile's `onClick`). Read after the map's
+   * own onMapClick, which still runs: the layer does not take the click.
+   */
+  get onClick(): ((feature: VectorTileFeature, position: GeoPoint) => void) | null { return this.clickHandler; }
+  set onClick(next: ((feature: VectorTileFeature, position: GeoPoint) => void) | null) {
+    this.clickHandler = next;
+    this.listenToClicks();
+  }
+  /** Tells the DSL interpreter that this element reads map clicks itself (asynchronously). */
+  readonly handlesMapClicks = true;
+  private clickHandler: ((feature: VectorTileFeature, position: GeoPoint) => void) | null = null;
+  private undoClicks: (() => void) | null = null;
+  private clickGeneration = 0;
 
   private overrides: Partial<VectorTileLayerParams> = {};
   private readonly routeId = `vectortile-${Math.random().toString(36).slice(2, 10)}`;
@@ -152,10 +171,37 @@ export class VectorTileLayerElement extends MapLayerElement<VectorTileLayerParam
 
   protected attach(_scope: MapViewScope, _map: MapViewElement): void {
     this.rebuild();
+    this.listenToClicks();
   }
 
   protected detach(scope: MapViewScope, _map: MapViewElement): void {
+    this.undoClicks?.();
+    this.undoClicks = null;
     this.teardown(scope);
+  }
+
+  /** Map clicks reach `onClick` while it is set and the layer is on a map. */
+  private listenToClicks(): void {
+    this.undoClicks?.();
+    this.undoClicks = null;
+    const map = this.mapElement;
+    if (!this.clickHandler || !map) return;
+    this.undoClicks = withMapController(map, (controller) =>
+      controller.addMapClickObserver?.((point) => this.featureClick(point)) ?? (() => {}),
+    );
+  }
+
+  private featureClick(point: GeoPoint): void {
+    const style = this.styleDocument;
+    const zoom = this.mapState?.cameraPosition.zoom;
+    if (style === undefined || zoom === undefined) return;
+    // Only the latest click is answered.
+    const generation = ++this.clickGeneration;
+    void geoPackageFeatureAt(style, this.headers, point.longitude, point.latitude, zoom)
+      .then((feature) => {
+        if (feature && generation === this.clickGeneration) this.clickHandler?.(feature, point);
+      })
+      .catch((error: unknown) => this.report([`the clicked feature could not be read: ${String(error)}`]));
   }
 
   // ---- what the Vue watches do ----

@@ -26,7 +26,8 @@ export default {
         asBasemap: 'bool',
       },
       required: [['style']],
-      events: {},
+      // The feature of a geopackage:// source a map click hits (read by the element, after onMapClick).
+      events: { onClick: 'feature' },
       liveParams: false,
     },
   },

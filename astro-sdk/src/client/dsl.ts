@@ -44,13 +44,21 @@ function cameraValue(c: MapCameraPosition): Value {
  * A feature a data layer's onClick hands over (GeoJSON, KML): `feature.id` and
  * `feature.properties.<name>` (its text, number and true/false properties).
  */
-function featureValue(feature: { id?: string | null; properties?: Record<string, unknown> } | null): Value {
+function featureValue(
+  feature: { id?: string | number | null; sourceLayer?: string; properties?: Readonly<Record<string, unknown>> } | null,
+): Value {
   if (!feature) return null;
   const properties: Record<string, Value> = {};
   for (const [name, v] of Object.entries(feature.properties ?? {})) {
     if (v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v))) properties[name] = v;
   }
-  return { k: 'obj', name: 'Feature', args: { id: feature.id ?? null, properties: { k: 'obj', name: 'Feature.properties', args: properties } } };
+  const args: Record<string, Value> = {
+    id: feature.id ?? null,
+    properties: { k: 'obj', name: 'Feature.properties', args: properties },
+  };
+  // A vector tile layer's feature: the source layer (a GeoPackage's table) it is in.
+  if (feature.sourceLayer !== undefined) args.sourceLayer = feature.sourceLayer;
+  return { k: 'obj', name: 'Feature', args };
 }
 
 /**
@@ -231,9 +239,19 @@ class MapScript {
   /** Hands the element's state its event handlers (again after a sync, which resets them). */
   private wire(el: HTMLElement, item: Rendered): void {
     if (!item.events.length) return;
+    const defs = this.ctx.elements?.[item.name]?.events ?? {};
+    // An element that reads map clicks itself (VectorTileLayer: asynchronously,
+    // after onMapClick) takes its feature handler on the element.
+    if ((el as { handlesMapClicks?: boolean }).handlesMapClicks) {
+      for (const event of item.events) {
+        if (defs[event.name] !== 'feature') continue;
+        (el as unknown as Json)[event.name] = (feature: Parameters<typeof featureValue>[0], position: GeoPoint) =>
+          this.fire(event, [featureValue(feature), geoValue(position)]);
+      }
+      return;
+    }
     const state = (el as unknown as { state?: Json }).state;
     if (!state) return;
-    const defs = this.ctx.elements?.[item.name]?.events ?? {};
     for (const event of item.events) {
       if (defs[event.name] === 'feature') {
         state[event.name] = (feature: Parameters<typeof featureValue>[0], position: GeoPoint) =>
