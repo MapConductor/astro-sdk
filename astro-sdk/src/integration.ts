@@ -339,6 +339,36 @@ document.addEventListener('astro:page-load', run);
 `;
 }
 
+/**
+ * The site's `PUBLIC_` variables, as Vite reads them for `import.meta.env`: `.env`,
+ * `.env.local`, `.env.<mode>`, `.env.<mode>.local` (later ones win), then the
+ * process environment. For map views whose params come from the environment
+ * (an API key is not written in Markdown).
+ */
+function publicEnv(dir: string | false, mode: string): Record<string, string> {
+  const env: Record<string, string> = {};
+  if (dir) {
+    for (const name of ['.env', '.env.local', `.env.${mode}`, `.env.${mode}.local`]) {
+      let text: string;
+      try {
+        text = readFileSync(join(dir, name), 'utf8');
+      } catch {
+        continue;
+      }
+      for (const line of text.split(/\r?\n/)) {
+        const m = /^\s*(?:export\s+)?(PUBLIC_[A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
+        if (!m) continue;
+        const raw = m[2];
+        env[m[1]] = /^(['"]).*\1$/.test(raw) ? raw.slice(1, -1) : raw.replace(/\s+#.*$/, '');
+      }
+    }
+  }
+  for (const [k, v] of Object.entries(process.env)) {
+    if (k.startsWith('PUBLIC_') && v !== undefined) env[k] = v;
+  }
+  return env;
+}
+
 export default function mapconductor(options: MapConductorOptions = {}): AstroIntegration {
   // Started now, while astro.config is being loaded: the module runner that can
   // load the packages' `dsl` entries (TypeScript sources) is closed by the time the hooks run.
@@ -353,7 +383,7 @@ export default function mapconductor(options: MapConductorOptions = {}): AstroIn
   return {
     name: '@mapconductor/astro-sdk',
     hooks: {
-      'astro:config:setup': async ({ config, updateConfig, injectScript }) => {
+      'astro:config:setup': async ({ config, command, updateConfig, injectScript }) => {
         const found = await detected;
         assets.base = config.base.endsWith('/') ? config.base : `${config.base}/`;
         assets.open(fileURLToPath(config.cacheDir));
@@ -361,6 +391,7 @@ export default function mapconductor(options: MapConductorOptions = {}): AstroIn
           mapViews: found.mapViews,
           elements: found.elements,
           resolveAsset: (path, documentPath, kind) => assets.resolve(path, documentPath, kind),
+          env: publicEnv(config.vite?.envDir ?? fileURLToPath(config.root), command === 'dev' ? 'development' : 'production'),
         };
         await registerMarkdownPlugin(config.markdown.processor as MarkdownProcessorConfig | undefined, plugin, updateConfig);
         injectScript('page', loaderScript(found));

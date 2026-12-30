@@ -1,0 +1,39 @@
+{
+  "name": "@mapconductor/astro-for-arcgis",
+  "version": "0.1.0",
+  "description": "ArcGIS Maps SDK for JavaScript map view for MapConductor's Astro SDK",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./dsl": "./src/dsl.ts"
+  },
+  "mapconductor": {
+    "dsl": "./dsl"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "maps",
+    "arcgis",
+    "astro",
+    "astro-component",
+    "withastro"
+  ],
+  "author": "MapConductor",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@arcgis/core": "^5.2.13",
+    "@mapconductor/astro-sdk": "^0.1.0",
+    "@mapconductor/js-for-arcgis": "^0.6.0",
+    "@mapconductor/js-sdk-core": "^0.5.0"
+  },
+  "peerDependencies": {
+    "astro": ">=5.0.0"
+  },
+  "devDependencies": {
+    "astro": "^7.5.2",
+    "typescript": "^5.9.3"
+  }
+}

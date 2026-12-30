@@ -520,3 +520,12 @@ test('image icons: ImageIcon(file) as Android, the file served by the build, als
     /Offset\(x, y\)/,
   );
 });
+
+test('map views: a param from the environment (an API key), not from the Markdown', () => {
+  const keyed = { ...mapViews[0], name: 'KeyedMapView', tag: 'mc-keyed-map-view', envParams: { apiKey: 'PUBLIC_TEST_KEY' } };
+  const html = (env?: Record<string, string>) =>
+    buildMap('KeyedMapView {\n}', { path: undefined, fenceLine: 0, index: 0 }, { mapViews: [keyed], ...(env ? { env } : {}) }, () => [])
+      .map((n) => n.value ?? '').join('');
+  assert.match(html({ PUBLIC_TEST_KEY: 'k-123' }), /&quot;apiKey&quot;:&quot;k-123&quot;/);
+  assert.doesNotMatch(html(), /apiKey/);
+});

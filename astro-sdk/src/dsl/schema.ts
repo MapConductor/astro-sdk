@@ -98,6 +98,12 @@ export interface MapViewDefinition {
   client: string;
   /** `mapDesign` constants: `MapLibreDesign.OsmBrightJa` -> the element's encoded design. */
   designs: { namespace: string; values: Record<string, unknown> };
+  /**
+   * Params the build reads from the site's environment rather than the Markdown:
+   * `{ apiKey: 'PUBLIC_ARCGIS_API_KEY' }`. Only `PUBLIC_` variables (they reach the
+   * browser, as Astro's own `PUBLIC_` variables do).
+   */
+  envParams?: Record<string, string>;
 }
 
 const shape = { strokeColor: 'color', strokeWidth: 'dp', zIndex: 'int', clickable: 'bool' } as const;

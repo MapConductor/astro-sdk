@@ -1,0 +1,36 @@
+---
+// ArcGISMapView2D (2D MapView; tilt is emulated with a CSS transform): react-for-arcgis's / vue-for-arcgis's ArcGISMapView2D.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import { ArcGISDesign } from './design';
+
+interface Props {
+  id?: string;
+  /**
+   * The ArcGIS API key (`useArcGISViewState({ apiKey })`). It reaches the browser, as with any
+   * ArcGIS web map: restrict it to your site's referrers. Defaults to PUBLIC_ARCGIS_API_KEY.
+   */
+  apiKey?: string;
+  /** Initial camera (`useArcGISViewState({ cameraPosition })`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`useArcGISViewState({ mapDesignType })`). */
+  mapDesignType?: ArcGISDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, apiKey = import.meta.env.PUBLIC_ARCGIS_API_KEY, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = { ...Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-'))), apiKey };
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-arcgis-map-view-2d" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-arcgis/client';</script>
