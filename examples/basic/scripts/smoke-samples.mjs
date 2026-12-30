@@ -204,6 +204,9 @@ for (const id of PAGES) {
   const text = () => page.evaluate(() =>
     [...document.querySelectorAll('mc-info-bubble')].filter((b) => getComputedStyle(b).visibility === 'visible')
       .map((b) => b.textContent.trim().replace(/\s+/g, ' ')));
+  // The whole map in the viewport: clicks near its bottom edge must reach it.
+  await page.evaluate(() => document.querySelector('.mapconductor-map').scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(800);
   await click(page, 34.9986, 135.7792);
   const point = await text();
   ok('kml-layer: a point shows its name and ExtendedData in the bubble', point.length === 1 &&
