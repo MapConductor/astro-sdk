@@ -1,94 +1,225 @@
-// Sample pages: node scripts/smoke-samples.mjs <screenshot dir>  (BASE defaults to the dev server)
+// Every sample page (src/content/samples/<page>/ja.md): its maps load without a
+// console error, and what each page shows or does on a click.
+// Run against a running `astro preview`: BASE=http://localhost:4392 node scripts/smoke-samples.mjs <screenshot dir>
+import { readdirSync } from 'node:fs';
 import { chromium } from 'playwright';
-const BASE = process.env.BASE ?? 'http://localhost:4393';
+
+const BASE = process.env.BASE ?? 'http://localhost:4392';
 const out = process.argv[2] ?? '.';
+const PAGES = readdirSync(new URL('../src/content/samples/', import.meta.url)).filter((d) => !d.startsWith('.'));
+
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
-const errors = [];
-page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-page.on('pageerror', (e) => errors.push(String(e)));
 const res = {};
 const ok = (name, cond, detail) => { res[name] = cond ? 'OK' : `FAIL ${JSON.stringify(detail)}`; };
-const dismissIntro = () => page.evaluate(() => document.querySelector('[data-intro-close]')?.click());
-const ctrl = (fn, arg) => page.evaluate(fn, arg);
 
-// --- circle (ja)
-await page.goto(`${BASE}/maplibre/circle/ja`);
-await page.evaluate(() => document.getElementById('map').loaded);
-await page.waitForTimeout(1500); await dismissIntro();
-const c = await ctrl(() => {
-  const m = document.getElementById('map');
-  const s = (id) => document.getElementById(id).state;
-  return { circle: m.controller.hasCircle(s('circle')), line: m.controller.hasPolyline(s('circle-radius-line')),
-    markers: m.controller.hasMarker(s('edge_marker')), label: document.getElementById('circle-radius-label').textContent,
-    title: document.title, zoom: m.state.cameraPosition.zoom };
-});
-ok('circle: overlays', c.circle && c.line && c.markers, c);
-ok('circle: radius label', /^\d+ m$/.test(c.label), c.label);
-ok('circle: ja title', c.title.includes('円') && c.title.includes('Astro SDK'), c.title);
-await page.evaluate(() => { const i = document.querySelector('#fill-opacity input'); i.value = '0.8'; i.dispatchEvent(new Event('input')); });
-const fill = await ctrl(() => document.getElementById('circle').state.fillColor);
-ok('circle: slider', fill === 'rgba(0, 0, 255, 0.8)', fill);
-await page.screenshot({ path: `${out}/circle.png` });
+async function open(path) {
+  const page = await browser.newPage({ viewport: { width: 1200, height: 1000 } });
+  const errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push(String(e)));
+  await page.goto(`${BASE}${path}`);
+  // Every map of the page (a map view element is the one with a controller once loaded).
+  await page.waitForFunction(() => {
+    const maps = [...document.querySelectorAll('.mapconductor-map > [data-mc-map]')];
+    return maps.length > 0 && maps.every((m) => m.controller);
+  }, null, { timeout: 30000 }).catch(() => {});
+  await page.evaluate(() => Promise.all([...document.querySelectorAll('.mapconductor-map > [data-mc-map]')].map((m) => m.loaded)));
+  await page.waitForTimeout(2500);
+  return { page, errors };
+}
 
-// --- navigate to fly-to via the sidebar (ClientRouter): same map element
-const mapBefore = await page.evaluateHandle(() => document.getElementById('map'));
-await page.click('.desktop-sidebar a[href="/maplibre/fly-to/ja"]');
-await page.waitForFunction(() => location.pathname === '/maplibre/fly-to/ja');
-await page.waitForTimeout(2500); await dismissIntro();
-const f = await ctrl((before) => {
-  const m = document.getElementById('map');
-  return { same: before === m, circleGone: !document.getElementById('circle'),
-    markers: [...document.getElementById('fly-to-cities').states].length,
-    routes: [...document.getElementById('fly-to-routes').states].every((p) => m.controller.hasPolyline(p)),
-    zoom: m.state.cameraPosition.zoom, lat: m.state.cameraPosition.position.latitude };
-}, mapBefore);
-ok('nav: map persisted', f.same, f);
-ok('fly-to: initial camera', Math.abs(f.zoom - 3) < 0.1 && Math.abs(f.lat - 35) < 0.5, f);
-ok('fly-to: markers + routes', f.markers === 5 && f.routes, f);
-const circleStateGone = await ctrl(() => document.getElementById('map').controller.hasCircle !== undefined
-  && ![...(window.__dummy ?? [])].length);
-await page.click('[data-fly-to="london"]');
-await page.waitForTimeout(2500);
-const london = await ctrl(() => { const p = document.getElementById('map').state.cameraPosition; return { lat: p.position.latitude, zoom: p.zoom }; });
-ok('fly-to: button flies', Math.abs(london.lat - 51.5) < 0.1 && Math.abs(london.zoom - 13) < 0.2, london);
-await page.click('#fly-to-geodesic');
-const geo = await ctrl(() => [...document.getElementById('fly-to-routes').states].every((p) => p.geodesic));
-ok('fly-to: geodesic toggle', geo, geo);
-await page.screenshot({ path: `${out}/fly-to.png` });
+/** Screen point of a coordinate on the page's map `id` (or the first). */
+const screenOf = (page, lat, lng, id) => page.evaluate(([lat, lng, id]) => {
+  const map = id ? document.getElementById(id) : document.querySelector('.mapconductor-map > [data-mc-map]');
+  const p = map.controller.holder.toScreenOffset({ latitude: lat, longitude: lng, altitude: 0 });
+  const r = map.getBoundingClientRect();
+  return { x: r.left + p.x, y: r.top + p.y };
+}, [lat, lng, id ?? null]);
 
-// --- store map: click a store -> bubble, map click closes
-await page.click('.desktop-sidebar a[href="/maplibre/map/ja"]');
-await page.waitForFunction(() => location.pathname === '/maplibre/map/ja');
-await page.waitForTimeout(3000); await dismissIntro();
-const target = await ctrl(() => {
-  const m = document.getElementById('map');
-  const states = [...document.getElementById('stores').states];
-  const s = states[0];
-  const p = m.controller.holder.toScreenOffset(s.position);
-  const r = m.getBoundingClientRect();
-  return { n: states.length, x: r.left + p.x, y: r.top + p.y, loadingHidden: document.getElementById('stores-loading').hidden };
-});
-ok('store: markers', target.n > 10, target);
-await page.mouse.click(target.x, target.y - 20);
-await page.waitForTimeout(800);
-const bubble = await ctrl(() => {
-  const b = document.getElementById('store-bubble');
-  const r = b.getBoundingClientRect();
-  return { visible: getComputedStyle(b).visibility, name: b.querySelector('[data-store-name]').textContent, bottom: r.bottom, cx: r.left + r.width / 2 };
-});
-ok('store: bubble on click', bubble.visible === 'visible' && bubble.name.length > 0 && Math.abs(bubble.cx - target.x) < 2, { bubble, target });
-await page.screenshot({ path: `${out}/store.png` });
-await page.mouse.click(400, 700);
-await page.waitForTimeout(500);
-const closed = await ctrl(() => getComputedStyle(document.getElementById('store-bubble')).visibility);
-ok('store: map click closes', closed === 'hidden', closed);
+const click = async (page, lat, lng, id, dy = 0) => {
+  const at = await screenOf(page, lat, lng, id);
+  await page.mouse.click(at.x, at.y + dy);
+  await page.waitForTimeout(1000);
+};
 
-// --- language switch keeps the map
-await page.selectOption('[data-testid="language-select"]', { label: 'English' });
-await page.waitForFunction(() => location.pathname === '/maplibre/map/en');
-await page.waitForTimeout(1000);
-ok('language switch', await ctrl(() => document.documentElement.lang === 'en' && document.title.startsWith('Store Map')), await ctrl(() => document.title));
-res.errors = errors;
+const bubbles = (page) => page.evaluate(() =>
+  [...document.querySelectorAll('mc-info-bubble')]
+    .filter((b) => getComputedStyle(b).visibility === 'visible')
+    .map((b) => b.textContent.trim().replace(/\s+/g, ' ').slice(0, 30)));
+
+// Every page: loads, no errors.
+for (const id of PAGES) {
+  const { page, errors } = await open(`/ja/${id}/`);
+  const maps = await page.evaluate(() => [...document.querySelectorAll('.mapconductor-map > [data-mc-map]')].map((m) => !!m.controller));
+  ok(`${id}: maps load`, maps.length > 0 && maps.every(Boolean), maps);
+  const code = await page.evaluate(() => [...document.querySelectorAll('.mapconductor-map')].map((m) => {
+    const pre = m.nextElementSibling;
+    return pre?.localName === 'pre' && /^`{3,}mapconductor\n/.test(pre.textContent) && !pre.textContent.includes('show-code');
+  }));
+  ok(`${id}: each map shows its code below it`, code.length > 0 && code.every(Boolean), code);
+  await page.screenshot({ path: `${out}/sample-${id}.png`, fullPage: false });
+  ok(`${id}: no console errors`, errors.length === 0, errors);
+  await page.close();
+}
+
+// The index lists every page.
+{
+  const { page } = await open('/ja/');
+  const links = await page.evaluate(() => document.querySelectorAll('.sample-list dt a').length);
+  ok('index: every sample listed', links === PAGES.length, { links, pages: PAGES.length });
+  await page.close();
+}
+
+// hello-map: step 3's bubble on a marker click.
+{
+  const { page } = await open('/ja/hello-map/');
+  const third = await page.evaluate(() => document.querySelectorAll('.mapconductor-map > [data-mc-map]')[2].id);
+  await page.evaluate((id) => document.getElementById(id).scrollIntoView(), third);
+  await page.waitForTimeout(800);
+  await click(page, 35.6812, 139.7671, third, -15);
+  ok('hello-map: the marker opens its bubble', (await bubbles(page)).some((t) => t.startsWith('東京駅')), await bubbles(page));
+  await page.close();
+}
+
+// Bubbles open at first; a map click closes them.
+{
+  const { page } = await open('/ja/info-bubble-multiple/');
+  const first = await bubbles(page);
+  await click(page, 37.75, -122.45);
+  ok('info-bubble-multiple: three open at first, a map click closes all', first.length === 3 && (await bubbles(page)).length === 0, first);
+  await page.close();
+}
+
+// Polyline click: the marker where it was clicked, in the line's colour.
+{
+  const { page } = await open('/ja/polyline-click/');
+  const fill = () => page.evaluate(() => document.getElementById('clicked')?.state.icon?.fillColor ?? null);
+  // At HND, where both lines start (the globe bends the straight line on screen).
+  const at = await screenOf(page, 35.5494, 139.7798);
+  await page.mouse.click(at.x, at.y);
+  await page.waitForTimeout(1000);
+  ok('polyline-click: a marker where the line was clicked', (await fill()) !== null, await fill());
+  await page.close();
+}
+
+// KML / GeoJSON: a feature click opens its bubble.
+{
+  const { page } = await open('/ja/kml-layer/');
+  await click(page, 35.688, 139.744);
+  const b = await bubbles(page);
+  ok('kml-layer: a placemark click opens its bubble', b.length === 1, b);
+  await page.close();
+}
+
+// Earthquakes: a point's bubble shows that quake ({{ quake.properties.mag }} …), another point changes it.
+{
+  const { page } = await open('/ja/geojson-earthquakes/');
+  await page.waitForFunction(() => document.querySelector('mc-geojson-layer')?.features?.length > 0, null, { timeout: 10000 }).catch(() => {});
+  await page.waitForTimeout(1500);
+  await click(page, 51.867, 176.888);
+  const first = await bubbles(page);
+  await click(page, 44.026, 147.608);
+  const second = await bubbles(page);
+  ok('geojson-earthquakes: the bubble shows the clicked quake, and the next one',
+    first.length === 1 && first[0].startsWith('マグニチュード 7.4') && second.length === 1 && second[0].startsWith('マグニチュード') && second[0] !== first[0],
+    { first, second });
+  await page.screenshot({ path: `${out}/earthquake-bubble.png` });
+  await page.close();
+}
+
+// GeoPackage: the tile table and the feature tables of one .gpkg, read in parts (HTTP Range).
+{
+  const { page } = await open('/ja/geopackage/');
+  const ranged = [];
+  page.on('response', (r) => { if (r.url().endsWith('.gpkg')) ranged.push(r.status()); });
+  // What the layer reports (a source it could not read, say).
+  await page.addInitScript(() => {
+    window.__diagnostics = [];
+    customElements.whenDefined('mc-vector-tile-layer').then((C) => {
+      const report = C.prototype.report;
+      C.prototype.report = function (messages) { window.__diagnostics.push(...messages); return report.call(this, messages); };
+    });
+  });
+  await page.reload();
+  await page.waitForFunction(() => document.querySelector('mc-geopackage-raster-layer')?.state
+    && document.querySelector('mc-vector-tile-layer')?.rasterStates?.length > 0, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  const g = await page.evaluate(() => {
+    const raster = document.querySelector('mc-geopackage-raster-layer');
+    const vector = document.querySelector('mc-vector-tile-layer');
+    const map = document.querySelector('.mapconductor-map > [data-mc-map]');
+    return {
+      table: raster.geoPackage && { min: raster.geoPackage.minZoom, max: raster.geoPackage.maxZoom },
+      onMap: raster.state ? map.controller.hasRasterLayer(raster.state) : false,
+      vector: vector.rasterStates.map((s) => [s.zIndex, map.controller.hasRasterLayer(s)]),
+      tiles: performance.getEntriesByType('resource').filter((r) => r.name.includes('/__tiles/')).length,
+      diagnostics: window.__diagnostics.filter((m) => /geopackage|could not|failed/i.test(m)),
+    };
+  });
+  ok('geopackage: the feature tables are read (no source errors)', g.diagnostics.length === 0, g.diagnostics);
+  ok('geopackage: the tile table on the map', g.onMap && g.table?.max === 16, g);
+  ok('geopackage: the feature tables drawn above it (VectorTileLayer, zIndex 1)', g.vector.length >= 2 && g.vector.every(([z, on]) => z >= 1 && on), g);
+  ok('geopackage: the file is read in parts (206), not whole', ranged.length > 0 && ranged.every((s) => s === 206), ranged.slice(0, 10));
+  await page.screenshot({ path: `${out}/geopackage.png` });
+  // A click on a feature: the GeoPackage's index is read near the point (onClick, after onMapClick).
+  await click(page, 35.6812, 139.7671);
+  await page.waitForTimeout(1500);
+  const picked = await bubbles(page);
+  ok('geopackage: a click on a feature shows its table and attributes', picked.length === 1 && /^(building|road|railway|waterarea|label)（id \d+）/.test(picked[0]), picked);
+  await page.screenshot({ path: `${out}/geopackage-click.png` });
+  await page.close();
+}
+
+// Vector tiles: a style next to the document, its PMTiles archive read from the server.
+{
+  const { page } = await open('/ja/vector-tile/');
+  await page.waitForFunction(() => document.querySelector('mc-vector-tile-layer')?.rasterStates?.length > 0, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForTimeout(3000);
+  const v = await page.evaluate(() => document.querySelector('mc-vector-tile-layer').rasterStates.length);
+  ok('vector-tile: the style is drawn (ground and labels)', v >= 2, v);
+  await page.screenshot({ path: `${out}/vector-tile.png` });
+  await page.close();
+}
+
+// Clustering: 40 markers, fewer clusters on the map.
+{
+  const { page } = await open('/ja/marker-cluster/');
+  const c = await page.evaluate(() => {
+    const group = document.querySelector('mc-marker-cluster-group');
+    return { markers: group.querySelectorAll('mc-marker').length, scope: group.hasAttribute('data-mc-map') };
+  });
+  ok('marker-cluster: 40 markers inside the group (its map scope)', c.markers === 40 && c.scope, c);
+  await page.close();
+}
+
+// Heatmap: 120 points in the overlay.
+{
+  const { page } = await open('/ja/heatmap/');
+  const n = await page.evaluate(() => document.querySelectorAll('mc-heatmap-overlay mc-heatmap-point').length);
+  ok('heatmap: 120 points', n === 120, n);
+  await page.close();
+}
+
+// Script samples.
+{
+  const { page } = await open('/ja/script-vars/');
+  const pos = () => page.evaluate(() => {
+    const p = document.getElementById('bus').state.position;
+    return [p.latitude, p.longitude];
+  });
+  const a = await pos();
+  await page.waitForTimeout(1500);
+  const b = await pos();
+  ok('script-vars: the script moves the bus', a.join() !== b.join(), { a, b });
+  await page.close();
+}
+{
+  const { page } = await open('/ja/threejs-object/');
+  const canvases = await page.evaluate(() => document.querySelectorAll('#threejs-map canvas').length);
+  ok('threejs-object: the three.js canvas is over the map', canvases >= 2, canvases);
+  await page.close();
+}
+
 console.log(JSON.stringify(res, null, 2));
 await browser.close();
+process.exit(Object.values(res).every((v) => v === 'OK') ? 0 : 1);

@@ -1,5 +1,6 @@
 import {
   LocalTileServer,
+  type GeoPointInterface,
   OverlayCollector,
   TileScheme,
   TileServerRegistry,
@@ -12,6 +13,7 @@ import {
   KMLLayerState,
   KMLTileRenderer,
   type KMLFeatureData,
+  KMLParser,
 } from '@mapconductor/js-kml';
 import {
   MapLayerElement,
@@ -25,6 +27,8 @@ import {
 /** What `<KMLLayer>` writes: react-kml / vue-kml's props, the layer style as initial state. */
 export interface KMLLayerParams {
   features?: KMLFeatureData[];
+  /** A KML file to fetch and parse, when `features` is not given (a ```mapconductor block's `source`). */
+  source?: string;
   tileSize?: number;
   trackFeatureUpdates?: boolean;
   opacity?: number;
@@ -79,10 +83,13 @@ export class KMLLayerElement extends MapLayerElement<KMLLayerParams> {
   private shown = false;
   private unsubscribe: (() => void) | null = null;
   private dynamicFeatures: ReadonlyMap<string, KMLFeatureState> = new Map();
+  /** The features of `params.source`, once fetched. */
+  private sourceFeatures: { url: string; features: KMLFeatureData[] } | null = null;
+  private sourceLoading: string | null = null;
 
   get state(): KMLLayerState {
     if (!this.layerState) {
-      const { features: _f, tileSize: _t, trackFeatureUpdates: _u, ...style } = this.params;
+      const { features: _f, source: _s, tileSize: _t, trackFeatureUpdates: _u, ...style } = this.params;
       this.layerState = new KMLLayerState(style);
     }
     return this.layerState;
@@ -94,10 +101,52 @@ export class KMLLayerElement extends MapLayerElement<KMLLayerParams> {
     this.refresh();
   }
 
-  get features(): KMLFeatureData[] { return this.featureData ?? this.params.features ?? EMPTY; }
+  get features(): KMLFeatureData[] {
+    if (this.featureData) return this.featureData;
+    if (this.params.features) return this.params.features;
+    const url = this.params.source;
+    if (!url) return EMPTY;
+    if (this.sourceFeatures?.url === url) return this.sourceFeatures.features;
+    this.loadSource(url);
+    return EMPTY;
+  }
   set features(next: KMLFeatureData[]) {
     this.featureData = next;
     this.refresh();
+  }
+
+  /**
+   * Hit-tests a map click against the features (`state.processClick`, 10 px
+   * as the samples use). True, and the state's onClick has run, when one was hit.
+   * What a ```mapconductor block's `onClick { feature, position -> … }` uses.
+   */
+  processMapClick(point: GeoPointInterface): boolean {
+    const zoom = this.mapState?.cameraPosition.zoom;
+    return this.state.processClick(point, zoom === undefined ? undefined : 10, zoom);
+  }
+
+  private loadSource(url: string): void {
+    if (this.sourceLoading === url) return;
+    this.sourceLoading = url;
+    this.layerState?.onLoadStart?.();
+    void fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+        return res.text();
+      })
+      .then((text) => {
+        if (this.sourceLoading !== url) return;
+        this.sourceFeatures = { url, features: KMLParser.parse(text) };
+        this.layerState?.onLoadComplete?.(null);
+        this.refresh();
+      })
+      .catch((e: unknown) => {
+        console.error('MapConductor: KMLLayer source', e);
+        this.layerState?.onLoadComplete?.(e instanceof Error ? e : new Error(String(e)));
+      })
+      .finally(() => {
+        if (this.sourceLoading === url) this.sourceLoading = null;
+      });
   }
 
   private get tileSize(): number { return this.params.tileSize ?? KMLDefaults.DEFAULT_TILE_SIZE; }

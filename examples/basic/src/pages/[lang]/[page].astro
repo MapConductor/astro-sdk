@@ -1,0 +1,28 @@
+---
+import { render } from 'astro:content';
+import DslLayout from '../../layouts/DslLayout.astro';
+import { LANGUAGES, type Language } from '../../i18n/ui';
+import { idOf, samplesIn, type Sample } from '../../lib/samples';
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const lang of LANGUAGES) {
+    for (const entry of await samplesIn(lang)) paths.push({ params: { lang, page: idOf(entry).page }, props: { entry } });
+  }
+  return paths;
+}
+
+const { lang } = Astro.params as { lang: Language };
+const { entry } = Astro.props as { entry: Sample };
+const { Content } = await render(entry);
+---
+<DslLayout lang={lang} entry={entry} title={entry.data.title} description={entry.data.description}>
+  <h1>{entry.data.title}</h1>
+  <Content />
+</DslLayout>
+
+<script>
+  // A sample's own script (src/content/samples/<page>/script.ts), loaded on its page only.
+  const scripts = import.meta.glob('../../content/samples/*/script.ts');
+  void scripts[`../../content/samples/${document.body.dataset.sample}/script.ts`]?.();
+</script>

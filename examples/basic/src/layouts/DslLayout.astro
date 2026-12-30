@@ -1,0 +1,76 @@
+---
+// A sample page: the sidebar of the language's samples, the page's Markdown
+// (its ```mapconductor maps included), and the Markdown itself below it.
+import { Code } from 'astro:components';
+import { UI, CATEGORIES, LANGUAGES, type Language } from '../i18n/ui';
+import { idOf, samplesIn, type Sample } from '../lib/samples';
+import '../styles/dsl.css';
+
+interface Props {
+  lang: Language;
+  entry?: Sample;
+  title: string;
+  description: string;
+}
+const { lang, entry, title, description } = Astro.props;
+const ui = UI[lang];
+const samples = await samplesIn(lang);
+const current = entry ? idOf(entry).page : null;
+const index = samples.findIndex((s) => idOf(s).page === current);
+const previous = index > 0 ? samples[index - 1] : undefined;
+const next = index >= 0 && index < samples.length - 1 ? samples[index + 1] : undefined;
+const href = (s: Sample) => `/${lang}/${idOf(s).page}/`;
+---
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{entry ? `${title} | ${ui.siteTitle}` : ui.siteTitle}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body data-sample={current ?? undefined}>
+    <header class="site-header">
+      <a class="site-title" href={`/${lang}/`}>{ui.siteTitle}</a>
+      {LANGUAGES.length > 1 && (
+        <nav class="languages">
+          {LANGUAGES.map((l) => <a href={current ? `/${l}/${current}/` : `/${l}/`} aria-current={l === lang ? 'page' : undefined}>{UI[l].name}</a>)}
+        </nav>
+      )}
+    </header>
+    <div class="site-body">
+      <nav class="sidebar" aria-label={ui.samples}>
+        {CATEGORIES.map((category) => {
+          const items = samples.filter((s) => s.data.category === category);
+          return items.length > 0 && (
+            <section>
+              <h2>{ui.categories[category]}</h2>
+              <ul>
+                {items.map((s) => (
+                  <li><a href={href(s)} aria-current={idOf(s).page === current ? 'page' : undefined}>{s.data.title}</a></li>
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </nav>
+      <main class="content">
+        <article class="markdown">
+          <slot />
+        </article>
+        {entry && (
+          <>
+            <nav class="pager">
+              {previous ? <a href={href(previous)}>← {ui.previous}: {previous.data.title}</a> : <span />}
+              {next && <a href={href(next)}>{ui.next}: {next.data.title} →</a>}
+            </nav>
+            <details class="source">
+              <summary>{ui.source}</summary>
+              <Code code={entry.body ?? ''} lang="md" />
+            </details>
+          </>
+        )}
+      </main>
+    </div>
+  </body>
+</html>
