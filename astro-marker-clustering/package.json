@@ -15,6 +15,7 @@
   "license": "Apache-2.0",
   "dependencies": {
     "@mapconductor/astro-sdk": "^0.1.0",
+    "@mapconductor/js-map-dsl": "^0.1.0",
     "@mapconductor/js-marker-clustering": "^0.6.0",
     "@mapconductor/js-sdk-core": "^0.5.0"
   },

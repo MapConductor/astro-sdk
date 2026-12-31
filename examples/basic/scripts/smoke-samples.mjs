@@ -317,6 +317,43 @@ for (const id of PAGES) {
     return { markers: group.querySelectorAll('mc-marker').length, scope: group.hasAttribute('data-mc-map') };
   });
   ok('marker-cluster: 40 markers inside the group (its map scope)', c.markers === 40 && c.scope, c);
+
+  // clusterIcons: each cluster has the image of its step and its count as the label,
+  // and the image is on screen at the first render (it loads after the marker is added).
+  await page.locator('mc-marker-cluster-group').evaluate((el) => el.closest('mc-maplibre-map-view').scrollIntoView({ block: 'center' }));
+  await page.waitForTimeout(3000);
+  const clusters = await page.evaluate(() => {
+    const group = document.querySelector('mc-marker-cluster-group');
+    const map = group.closest('mc-maplibre-map-view');
+    const box = map.getBoundingClientRect();
+    return group.strategy.markerManager.allEntities()
+      .filter((e) => e.state.id.startsWith('cluster_'))
+      .map((e) => {
+        const p = map.controller.holder.toScreenOffset(e.state.position);
+        return { count: e.state.extra.count, label: e.state.icon.label, url: e.state.icon.imageUrl, x: box.left + p.x, y: box.top + p.y };
+      });
+  });
+  const step = (n) => (n >= 15 ? 'cluster-l' : n >= 8 ? 'cluster-m' : 'cluster-s');
+  ok('marker-cluster: clusterIcons pick the image by count, the count as the label',
+    clusters.length > 0 && clusters.every((k) => k.label === String(k.count) && k.url.includes(step(k.count))), clusters);
+  // The centre of each icon is its fill colour, not the map (a blank icon showed only after the camera moved).
+  const fills = { 'cluster-s': [14, 165, 164], 'cluster-m': [245, 158, 11], 'cluster-l': [225, 29, 72] };
+  const shot = (await page.screenshot()).toString('base64');
+  const drawn = await page.evaluate(async ({ shot, points }) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${shot}`;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = img.width;
+    canvas.height = img.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(img, 0, 0);
+    // Just above the centre, off the label.
+    return points.map((p) => [...ctx.getImageData(Math.round(p.x), Math.round(p.y - 10), 1, 1).data.slice(0, 3)]);
+  }, { shot, points: clusters });
+  const fillOk = clusters.map((k, i) => ({ count: k.count, px: drawn[i], ok: drawn[i].every((v, j) => Math.abs(v - fills[step(k.count)][j]) < 40) }));
+  ok('marker-cluster: the cluster images are drawn at the first render', fillOk.every((d) => d.ok), fillOk);
+  await page.screenshot({ path: `${out}/marker-cluster.png` });
   await page.close();
 }
 

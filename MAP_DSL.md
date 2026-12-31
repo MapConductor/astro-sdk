@@ -396,7 +396,12 @@ GeoJSONLayer {
 - いまある拡張の定義: `GeoJSONLayer` / `KMLLayer`（`source`、`onClick { feature, position -> }`）、
   `HeatmapOverlay { HeatmapPoint }`、`PMTilesRasterLayer` / `GeoPackageRasterLayer`（`url` はファイル、`attribution` は
   1 行の Markdown）、`VectorTileLayer`（`style` はスタイルのファイル）、`MarkerClusterGroup { Marker }`（値で渡せる
-  設定だけ。`clusterIconProvider` などの関数は入れない）。
+  設定だけ。`clusterIconProvider` などの関数は入れない。アイコンは下の `clusterIcons`）。
+- **クラスタのアイコン**（`clusterIcons`、2026-12-31）: Android の `clusterIconProvider`（件数 → アイコンの関数）を
+  値で書く。`clusterIcons = [ClusterIcon(minCount = 3, icon = ImageIcon("./s.png")), ClusterIcon(minCount = 8, icon = …)]`。
+  件数以下で一番大きい `minCount` の `icon` を使い、件数をそのアイコンの `label` にする（ブロックが `label` を書いて
+  いればそれが勝つ。`label = ""` で数を出さない）。どの `minCount` にも届かないまとまりは SDK の既定のアイコン。
+  アイコンは件数ごとに 1 回だけ作る（画像の読み込みも 1 回）。選び方は js-map-dsl の `clusterIconProviderOf`。
 - **スタイルのファイル**（`VectorTileLayer` の `style`、値の型 `style`、2026-12-30）: style.json をドキュメントの隣に
   置き、相対パスで書く。ビルドは style.json の中の相対の参照（`geopackage://./x.gpkg`、`pmtiles://./x.pmtiles`、
   ソースの `url` / `tiles` / `data`、`sprite`）をそのファイルの場所から解決して書き換え、書き換えた style を別の

@@ -1,12 +1,16 @@
 import {
+  ColorDefaultIcon,
   CollectorMarkerOverlayRenderer,
+  ImageIcon,
   MarkerRenderingSupportKey,
   StrategyMarkerController,
   createPolylineState,
   type MapViewControllerInterface,
   type MarkerState,
 } from '@mapconductor/js-sdk-core';
+import { clusterIconProviderOf, type ClusterIconSpec, type ClusterIconStep } from '@mapconductor/js-map-dsl';
 import {
+  DEFAULT_ICON_PROVIDER,
   MarkerClusterStrategy,
   buildHullPolygonStates,
   type ClusterIconProvider,
@@ -40,10 +44,20 @@ export interface MarkerClusterGroupParams {
   debugHullPolygons?: boolean;
   cameraIdleDebounceMillis?: number;
   tileSize?: number;
+  /**
+   * A block's `clusterIcons = [ClusterIcon(minCount, icon), …]`: the icon by
+   * the number of markers. A `clusterIconProvider` set from a script wins.
+   */
+  clusterIcons?: ClusterIconStep[];
+}
+
+/** js-sdk-core's icon for a step of `clusterIcons`. */
+function iconOf(spec: ClusterIconSpec) {
+  return spec.kind === 'ImageIcon' ? new ImageIcon(spec.imageUrl, spec.options) : new ColorDefaultIcon(spec.options);
 }
 
 /** The options that re-create the strategy (the Android Composable's `remember` keys). */
-export interface MarkerClusterGroupOptions extends Omit<MarkerClusterGroupParams, 'trackMarkerUpdates' | 'debugHullPolygons'> {
+export interface MarkerClusterGroupOptions extends Omit<MarkerClusterGroupParams, 'trackMarkerUpdates' | 'debugHullPolygons' | 'clusterIcons'> {
   clusterIconProvider?: ClusterIconProvider;
   clusterIconProviderWithTurn?: ClusterIconProviderWithTurn | null;
   onClusterClick?: ((cluster: MarkerCluster) => void) | null;
@@ -105,8 +119,10 @@ export class MarkerClusterGroupElement extends MapLayerElement<MarkerClusterGrou
   /** All strategy options. Assigning re-creates the strategy. */
   get options(): MarkerClusterGroupOptions {
     if (!this.optionsValue) {
-      const { trackMarkerUpdates: _t, debugHullPolygons: _d, ...options } = this.params;
-      this.optionsValue = options;
+      const { trackMarkerUpdates: _t, debugHullPolygons: _d, clusterIcons, ...options } = this.params;
+      this.optionsValue = clusterIcons?.length
+        ? { ...options, clusterIconProvider: clusterIconProviderOf(clusterIcons, iconOf, DEFAULT_ICON_PROVIDER) }
+        : options;
     }
     return this.optionsValue;
   }
