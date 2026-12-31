@@ -20,6 +20,7 @@ import {
   type Event,
   type Pos,
   type Program,
+  extraValue,
   initVars,
   renderChildren,
   runHandler,
@@ -93,6 +94,7 @@ function fromJs(js: unknown, type: ValueType): Value {
       return { k: 'color', css: `#${hex((n >>> 16) & 255)}${hex((n >>> 8) & 255)}${hex(n & 255)}${hex(n >>> 24)}` };
     }
     case 'animation': return { k: 'enum', ns: 'MarkerAnimation', name: String(js) };
+    case 'extra': return extraValue(js);
     case 'string': case 'number': case 'int': case 'bool':
       return js as Value;
     default:
@@ -268,6 +270,16 @@ class MapScript {
         (el as unknown as Json)[event.name] = (feature: Parameters<typeof featureValue>[0], position: GeoPoint) =>
           this.fire(event, [featureValue(feature), geoValue(position)]);
       }
+      return;
+    }
+    // Markers { source }: each marker's state (the file's, as they come), Marker's events.
+    const stateKind = this.ctx.elements?.[item.name]?.stateKind;
+    if (stateKind) {
+      const handlers: Json = {};
+      for (const event of item.events) {
+        handlers[event.name] = (s: { id: string }) => this.fire(event, { k: 'state', kind: stateKind, id: s.id, ref: s });
+      }
+      (el as unknown as { handlers: Json }).handlers = handlers;
       return;
     }
     const state = (el as unknown as { state?: Json }).state;

@@ -31,7 +31,7 @@ export default {
       events: {},
       // The element reads its options once (a changed option re-creates the strategy).
       liveParams: false,
-      children: ['Marker'],
+      children: ['Marker', 'Markers'],
       // The markers inside are the group's, not the map's (its component writes data-mc-map).
       mapScope: true,
     },

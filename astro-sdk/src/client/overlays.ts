@@ -27,6 +27,7 @@ import {
   syncPolylineState,
   syncPolygonState,
 } from '@mapconductor/js-sdk-core';
+import { parseMarkerData } from '@mapconductor/js-map-dsl';
 import { decodeParams } from '../codec';
 import { AddProgress } from './AddProgress';
 import type { TileActivity } from '@mapconductor/js-sdk-core';
@@ -55,6 +56,11 @@ export interface OverlayKind<S extends { id: string }, R extends { id: string } 
   readonly beforeAdd?: (state: R) => void;
   /** Whose tile drawing `<Xxxs>`' onAddEnd waits for (as `useOverlayTileActivity` in Vue). */
   readonly tileActivity?: 'circle' | 'polyline' | 'polygon';
+  /**
+   * A block's `Markers { source = "./x.csv" }`: the states of the file's text,
+   * each with the element's params (`params.source` is the file's URL).
+   */
+  readonly fromSource?: (text: string, params: Params, elementId: string) => S[];
 }
 
 // ------------------------------------------------------------------ kinds
@@ -72,6 +78,17 @@ export const markerKind: OverlayKind<MarkerState> = {
     extra: p.extra ?? null,
   }),
   sync: syncMarkerState,
+  fromSource: (text, p, elementId) => {
+    const { markers, skipped } = parseMarkerData(text, p.source);
+    if (skipped) console.warn(`MapConductor: ${p.source}: ${skipped} without a coordinate were left out`);
+    const ids = new Set<string>();
+    return markers.map((m, i) => {
+      // The file's id when it has one (an InfoBubble can name it), else by the row.
+      const id = m.id !== null && !ids.has(m.id) ? m.id : `${elementId}-${i}`;
+      ids.add(id);
+      return markerKind.create({ ...p, id, position: m.position, extra: m.extra });
+    });
+  },
 };
 
 export const circleKind: OverlayKind<CircleState> = {
@@ -314,7 +331,44 @@ export function defineCollectionElement<S extends { id: string }, R extends { id
     get states(): Iterable<S> { return this.pending ?? []; }
     set states(states: Iterable<S>) {
       this.pending = states;
+      this.byId = null;
       this.apply();
+    }
+
+    private handlerSet: Record<string, unknown> = {};
+    /**
+     * Event handlers every state gets (`onClick`, ...), those a file brings
+     * later too: a block's `Markers { onClick { marker -> … } }`.
+     */
+    get handlers(): Record<string, unknown> { return this.handlerSet; }
+    set handlers(handlers: Record<string, unknown>) {
+      this.handlerSet = handlers;
+      for (const state of this.pending ?? []) Object.assign(state, handlers);
+    }
+
+    private byId: Map<string, S> | null = null;
+    /** The state with `id` (an InfoBubble anchored to one of these markers). */
+    stateById(id: string): S | null {
+      if (!this.byId) this.byId = new Map([...(this.pending ?? [])].map((s) => [s.id, s]));
+      return this.byId.get(id) ?? null;
+    }
+
+    private loadStarted = false;
+    /** A block's `source`: the file's states, unless a script has set states meanwhile. */
+    private load(): void {
+      const params = decodeParams<Params | null>(this.getAttribute('params'));
+      if (this.loadStarted || !params?.source || !kind.fromSource) return;
+      this.loadStarted = true;
+      const source = String(params.source);
+      fetch(source)
+        .then((res) => {
+          if (!res.ok) throw new Error(`${res.status} ${res.statusText}`);
+          return res.text();
+        })
+        .then((text) => {
+          if (!this.pending) this.states = kind.fromSource!(text, params, this.id);
+        })
+        .catch((e) => console.error(`MapConductor: <${this.localName} id="${this.id}">: ${source}: ${e instanceof Error ? e.message : e}`));
     }
 
     connectedCallback(): void { afterMoves(this, () => this.connect()); }
@@ -350,6 +404,7 @@ export function defineCollectionElement<S extends { id: string }, R extends { id
       if (!this.pending) {
         const json = this.querySelector(':scope > script[type="application/json"]')?.textContent;
         if (json) this.pending = decodeParams<Params[]>(json).map((p) => kind.create(p));
+        else this.load();
       }
       this.refreshProgress();
       this.apply();
@@ -360,6 +415,7 @@ export function defineCollectionElement<S extends { id: string }, R extends { id
       const items: R[] = [];
       const ids = new Set<string>();
       for (const state of this.pending) {
+        Object.assign(state, this.handlerSet);
         const item = registered(state);
         byRegistered.set(item, state);
         if (!this.known.has(item.id)) kind.beforeAdd?.(item);

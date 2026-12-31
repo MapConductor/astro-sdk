@@ -78,7 +78,13 @@ function byId(id: string, tag: string): Element {
 
 setMarkerResolver((id) => {
   const el = document.getElementById(id);
-  return el?.localName === 'mc-marker' ? marker.stateOf(el) : null;
+  if (el?.localName === 'mc-marker') return marker.stateOf(el);
+  // One of the markers of a <mc-markers> (a block's `Markers { source }`).
+  for (const markers of document.querySelectorAll('mc-markers')) {
+    const state = (markers as unknown as { stateById?(id: string): MarkerState | null }).stateById?.(id);
+    if (state) return state;
+  }
+  return null;
 });
 
 /** The MarkerState of `<Marker id>`: the object the map draws (Android's `MarkerState`). */

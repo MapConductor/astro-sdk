@@ -312,11 +312,28 @@ for (const id of PAGES) {
 // Clustering: 40 markers, fewer clusters on the map.
 {
   const { page } = await open('/ja/marker-cluster/');
+  // Markers { source = "./post-offices.csv" }: every row a marker, its columns the extra.
+  await page.waitForFunction(() => [...(document.querySelector('mc-marker-cluster-group mc-markers')?.states ?? [])].length > 0, null, { timeout: 15000 });
   const c = await page.evaluate(() => {
     const group = document.querySelector('mc-marker-cluster-group');
-    return { markers: group.querySelectorAll('mc-marker').length, scope: group.hasAttribute('data-mc-map') };
+    const states = [...group.querySelector('mc-markers').states];
+    return { markers: states.length, scope: group.hasAttribute('data-mc-map'), first: states[0].extra, clustered: group.strategy.markerManager.allEntities().length };
   });
-  ok('marker-cluster: 40 markers inside the group (its map scope)', c.markers === 40 && c.scope, c);
+  ok('marker-cluster: the CSV file\'s 24526 markers inside the group, the columns as extra',
+    c.markers === 24526 && c.scope && c.first.name === '円山西町簡易郵便局' && c.first.address === '円山西町3-3-1' && c.clustered > 0, c);
+  // A marker's onClick (the block's handler on every state of the file) opens the bubble with its extra.
+  const bubble = await page.evaluate(async () => {
+    const state = [...document.querySelector('mc-markers').states].find((s) => s.extra.name === '八重洲地下街郵便局');
+    state.onClick(state);
+    await new Promise((r) => setTimeout(r, 300));
+    const el = document.querySelector('mc-info-bubble');
+    return { text: el?.textContent.replace(/\s+/g, ' ').trim(), visible: el ? getComputedStyle(el).visibility : null };
+  });
+  ok('marker-cluster: clicking a marker of the file shows its name and address in the bubble',
+    bubble.text?.includes('八重洲地下街郵便局') && bubble.text.includes('八重洲2-1') && bubble.visible === 'visible', bubble);
+  // A map click (no data layer takes it) closes the bubble, so it does not cover the clusters below.
+  await page.evaluate(() => document.querySelector('mc-maplibre-map-view').onMapClick({ latitude: 0, longitude: 0 }));
+  await page.waitForTimeout(300);
 
   // clusterIcons: each cluster has the image of its step and its count as the label,
   // and the image is on screen at the first render (it loads after the marker is added).
@@ -331,9 +348,11 @@ for (const id of PAGES) {
       .map((e) => {
         const p = map.controller.holder.toScreenOffset(e.state.position);
         return { count: e.state.extra.count, label: e.state.icon.label, url: e.state.icon.imageUrl, x: box.left + p.x, y: box.top + p.y };
-      });
+      })
+      // On screen, inside the map's frame (clusters past its edges are clipped).
+      .filter((k) => k.x > box.left + 30 && k.x < box.right - 30 && k.y > box.top + 30 && k.y < box.bottom - 30 && k.y < innerHeight);
   });
-  const step = (n) => (n >= 15 ? 'cluster-l' : n >= 8 ? 'cluster-m' : 'cluster-s');
+  const step = (n) => (n >= 50 ? 'cluster-l' : n >= 10 ? 'cluster-m' : 'cluster-s');
   ok('marker-cluster: clusterIcons pick the image by count, the count as the label',
     clusters.length > 0 && clusters.every((k) => k.label === String(k.count) && k.url.includes(step(k.count))), clusters);
   // The centre of each icon is its fill colour, not the map (a blank icon showed only after the camera moved).
@@ -348,11 +367,15 @@ for (const id of PAGES) {
     canvas.height = img.height;
     const ctx = canvas.getContext('2d');
     ctx.drawImage(img, 0, 0);
-    // Just above the centre, off the label.
-    return points.map((p) => [...ctx.getImageData(Math.round(p.x), Math.round(p.y - 10), 1, 1).data.slice(0, 3)]);
+    // Around the centre: above, left and right of it (one of them is off the label's digits).
+    return points.map((p) => [[0, -10], [-12, 0], [12, 0]].map(([dx, dy]) => [...ctx.getImageData(Math.round(p.x + dx), Math.round(p.y + dy), 1, 1).data.slice(0, 3)]));
   }, { shot, points: clusters });
-  const fillOk = clusters.map((k, i) => ({ count: k.count, px: drawn[i], ok: drawn[i].every((v, j) => Math.abs(v - fills[step(k.count)][j]) < 40) }));
-  ok('marker-cluster: the cluster images are drawn at the first render', fillOk.every((d) => d.ok), fillOk);
+  // Clusters that another one overlaps are left out (its icon may be on top).
+  const alone = (k) => clusters.every((o) => o === k || Math.hypot(o.x - k.x, o.y - k.y) > 60);
+  const fillOk = clusters
+    .map((k, i) => ({ count: k.count, alone: alone(k), px: drawn[i], ok: drawn[i].some((px) => px.every((v, j) => Math.abs(v - fills[step(k.count)][j]) < 40)) }))
+    .filter((d) => d.alone);
+  ok('marker-cluster: the cluster images are drawn at the first render', fillOk.length >= 5 && fillOk.every((d) => d.ok), fillOk);
   await page.screenshot({ path: `${out}/marker-cluster.png` });
   await page.close();
 }
