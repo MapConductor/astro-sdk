@@ -151,6 +151,7 @@ function followMarker(scope: MapViewScope, marker: MarkerState, element: HTMLEle
     id: marker.id,
     markerId: marker.id,
     positionProvider: () => marker.position,
+    zIndexProvider: () => marker.zIndex,
     icon: icon ?? createDefaultIcon(),
     tailOffset,
     content: element,
