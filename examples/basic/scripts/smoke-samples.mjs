@@ -357,11 +357,15 @@ for (const id of PAGES) {
   await page.close();
 }
 
-// Heatmap: 120 points in the overlay.
+// Heatmap: 120 points of one HeatmapPoints reach the overlay (its collector), and tiles are drawn.
 {
   const { page } = await open('/ja/heatmap/');
-  const n = await page.evaluate(() => document.querySelectorAll('mc-heatmap-overlay mc-heatmap-point').length);
-  ok('heatmap: 120 points', n === 120, n);
+  await page.waitForTimeout(2000);
+  const n = await page.evaluate(() => {
+    const points = document.querySelector('mc-heatmap-overlay mc-heatmap-points');
+    return { states: points?.states.length, collected: document.querySelector('mc-heatmap-overlay').collected?.size };
+  });
+  ok('heatmap: HeatmapPoints hands its 120 points to the overlay', n.states === 120 && n.collected === 120, n);
   await page.close();
 }
 

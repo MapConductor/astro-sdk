@@ -1,5 +1,6 @@
 /**
- * `@mapconductor/astro-heatmap/dsl`: `HeatmapOverlay { HeatmapPoint { … } }` in
+ * `@mapconductor/astro-heatmap/dsl`: `HeatmapOverlay { HeatmapPoint { … } }` and
+ * `HeatmapOverlay { HeatmapPoints { states = […] } }` in
  * ```mapconductor blocks (MAP_DSL.md), found through the `mapconductor.dsl`
  * field of package.json. Data only; Android's names.
  */
@@ -16,13 +17,22 @@ export default {
       required: [],
       events: {},
       liveParams: false,
-      children: ['HeatmapPoint'],
+      children: ['HeatmapPoint', 'HeatmapPoints'],
     },
     HeatmapPoint: {
       tag: 'mc-heatmap-point',
       client,
       props: { id: 'string', position: 'geo', weight: 'number' },
       required: [['position']],
+      events: {},
+      liveParams: false,
+    },
+    // Android's HeatmapPoints(states): many points in one element.
+    HeatmapPoints: {
+      tag: 'mc-heatmap-points',
+      client,
+      props: { id: 'string', states: 'heatmapPointStates' },
+      required: [['states']],
       events: {},
       liveParams: false,
     },
