@@ -127,7 +127,8 @@ MapLibreMapView(
 | 要素 | プロパティ（Android と同じ名前） | イベント |
 |---|---|---|
 | `MapLibreMapView` / `MapLibreMapView2D`、`ArcGISMapView`（3D）/ `ArcGISMapView2D`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition` `mapDesign`（Android の `rememberMapLibreMapViewState(mapDesign = …, cameraPosition = …)` の引数と同じ名前） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMoveEnd` / `onMapLoaded` |
-| `Marker` | `id` `position` `zIndex` `clickable` `draggable` `icon` `animation` | `onClick` / `onDragStart` / `onDrag` / `onDragEnd` / `onAnimateStart` / `onAnimateEnd` |
+| `Marker` | `id` `position` `zIndex` `clickable` `draggable` `icon` `animation` `extra { … }` | `onClick` / `onDragStart` / `onDrag` / `onDragEnd` / `onAnimateStart` / `onAnimateEnd` |
+| `Markers` | `id` `source`（ファイル） `icon` `zIndex` `clickable` `draggable`（読み込んだマーカー全部に付く） | `onClick` / `onDragStart` / `onDrag` / `onDragEnd`（そのマーカーの `MarkerState` を渡す） |
 | `Circle` | `id` `center` `radiusMeters` `strokeColor` `strokeWidth` `fillColor` `zIndex` `geodesic` `clickable` | `onClick { event -> }` |
 | `Polyline` | `id` `points`（または `bounds`） `strokeColor` `strokeWidth` `geodesic` `clickable` `zIndex` | `onClick { event -> }` |
 | `Polygon` | `id` `points` `holes`（または `bounds`） `strokeColor` `strokeWidth` `fillColor` `geodesic` `clickable` `zIndex` | `onClick { event -> }` |
@@ -144,8 +145,22 @@ MapLibreMapView(
   `imageUrl` は `GroundImage` と同じファイル: 相対パスはドキュメントから解決してビルドが配信し、`https://` はそのまま（CORS で許可された画像だけ描ける）。
   `var` や handler の中でも文字列で直に書く（ビルドが配信するファイルを知るため）。画像は `iconSize` の正方形に描かれる。
   `labelTextSize` / `labelTypeFace` / `debug` は公開しない。Android の `Drawable` を渡す形は無い。
-- `extra` は v1 では書けない（スクリプトで state に入れる）。
-- 一括の要素（`Markers` など）は v1 に入れない。データを大量に載せるページはいまの部品とスクリプトで書く。
+- `extra`（2026-12-31 決定）: Android の `extra: Serializable?`。`extra { name = "…" }` のブロックで書く
+  （`name = value` の行、中に `name { … }` で入れ子）。値は文字列・数・true/false・null・リスト・入れ子。色と座標は
+  文字列と `{ latitude, longitude }` になる。`marker.extra.name` で読め、吹き出しでは `{{ selected.extra.name }}`。
+  無い名前は null（吹き出しでは何も出ない）。`mapOf("a" to …)` の形は取らない（文書を書く人に読みにくい）。
+- `Markers`（2026-12-31 決定）: Android の `Markers(states)` の、状態をファイルから読む形。クラスタリングが要るほどの数を
+  `Marker { … }` で並べるのは現実的でないため。`MarkerClusterGroup` の中にも地図の直下にも置ける。
+  - `source` は `GeoJSONLayer` と同じファイル（astro は相対パス可、docusaurus は `static/` のサイトのパス）。形式は拡張子で決める:
+    `.geojson`（`Point`・`MultiPoint`。`properties` が extra、地物の `id` が id）、`.csv`（1 行目が列名。`latitude`・`longitude`
+    の列、`lat`・`lng` / `lon` / `long` も可。ほかの列が extra。数として書かれたセルは数、`012` は文字列のまま）、
+    `.json`（オブジェクトの配列。CSV と同じ項目名、または `position: { latitude, longitude }`）。
+  - `id` の項目があればそれがマーカーの id（`InfoBubble { marker = "…" }` で名指しできる）。無ければ要素の id と行番号。
+    位置の無い行は読み飛ばし、件数を console に出す。
+  - 読むのは js-map-dsl の `parseMarkerData`（両サイト共通）。astro は `<mc-markers>` が `params.source` を fetch する
+    （script の子が無いとき）。イベントは要素の `handlers` に渡し、各 state に付ける。docusaurus は react-sdk の `<Markers states>`。
+  - 要素の定義の `stateKind: 'Marker'`: イベントが渡すのは要素自身でなく 1 つのマーカーの state（handler で `marker.extra` が読める）。
+  - ファイルは 1 度だけ読む（`liveParams: false`: プロパティが変わったら要素を作り直す）。
 - 拡張（GeoJSON・KML・クラスタリングなど）の要素は、各拡張パッケージが持つ（「拡張パッケージ」の節）。
 - `Marker` に `content`（吹き出し以外の中身）は無い。吹き出しの中身だけが Markdown。
 - ArcGIS の地図ビュー（`@mapconductor/astro-for-arcgis`、2026-12-31）は API キーを Markdown に書かない。地図ビューの定義の `envParams`
@@ -496,4 +511,4 @@ GeoPackage などのファイルで渡す）。スクリプトと組み合わせ
 
 ## 保留
 
-- 一括の要素（`Markers` など）・大量データの書き方（2026-12-29 保留）。当面はいまの部品とスクリプトで書く。
+- `Circles` など、マーカー以外の一括の要素（2026-12-29 保留。マーカーは `Markers { source }` で対応、2026-12-31）。
