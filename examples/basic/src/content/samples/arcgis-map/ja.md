@@ -1,8 +1,8 @@
 ---
 title: ArcGIS の地図
 description: 地図のプロバイダを ArcGIS に替えます。地図ビューの名前を替えるだけで、中身の書き方は同じです。
-category: start
-order: 2
+category: provider
+order: 1
 ---
 
 地図のプロバイダは、地図ビューの名前で選びます。`MapLibreMapView` を `ArcGISMapView` に替えると、同じマーカーや図形が ArcGIS の地図に載ります。

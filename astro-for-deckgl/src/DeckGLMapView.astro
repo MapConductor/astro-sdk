@@ -1,0 +1,34 @@
+---
+// DeckGLMapView: react-for-deckgl's / vue-for-deckgl's DeckGLMapView.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import type { DeckGLConfig } from '@mapconductor/js-for-deckgl';
+import { DeckGLDesign } from './design';
+
+interface Props {
+  id?: string;
+  /** Initial camera (`rememberDeckGLMapViewState(cameraPosition = ...)`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`rememberDeckGLMapViewState(mapDesign = ...)`). */
+  mapDesignType?: DeckGLDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  /** deck.gl controller options (dragPan, scrollZoom, ...). */
+  options?: DeckGLConfig['options'];
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-')));
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-deckgl-map-view" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-deckgl/client';</script>

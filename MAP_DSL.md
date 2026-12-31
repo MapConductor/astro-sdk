@@ -126,7 +126,7 @@ MapLibreMapView(
 
 | 要素 | プロパティ（Android と同じ名前） | イベント |
 |---|---|---|
-| `MapLibreMapView` / `MapLibreMapView2D`、`ArcGISMapView`（3D）/ `ArcGISMapView2D`（他のプロバイダは Astro で対応したら足す） | `id` `cameraPosition` `mapDesign`（Android の `rememberMapLibreMapViewState(mapDesign = …, cameraPosition = …)` の引数と同じ名前） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMoveEnd` / `onMapLoaded` |
+| `MapLibreMapView` / `MapLibreMapView2D`、`ArcGISMapView`（3D）/ `ArcGISMapView2D`、`GoogleMapView(2D)`、`MapboxMapView(2D)`、`HereMapView`、`TomTomMapView(2D)`、`MapTilerMapView(2D)`、`LongdoMapView(2D)`、`AzureMapsMapView`、`MapKitMapView`、`LeafletMapView`、`OpenLayersMapView`、`DeckGLMapView`、`CesiumMapView`（2026-12-31。名前とデザインの名前空間は Android にあるものは Android の名前: `MapboxMapDesign`、`TomTomMapDesign`。キーは `envParams` の `PUBLIC_…`） | `id` `cameraPosition` `mapDesign`（Android の `rememberMapLibreMapViewState(mapDesign = …, cameraPosition = …)` の引数と同じ名前） | `onMapClick` / `onMapLongClick` / `onCameraMoveStart` / `onCameraMoveEnd` / `onMapLoaded` |
 | `Marker` | `id` `position` `zIndex` `clickable` `draggable` `icon` `animation` `extra { … }` | `onClick` / `onDragStart` / `onDrag` / `onDragEnd` / `onAnimateStart` / `onAnimateEnd` |
 | `Markers` | `id` `source`（ファイル） `icon` `zIndex` `clickable` `draggable`（読み込んだマーカー全部に付く） | `onClick` / `onDragStart` / `onDrag` / `onDragEnd`（そのマーカーの `MarkerState` を渡す） |
 | `Circle` | `id` `center` `radiusMeters` `strokeColor` `strokeWidth` `fillColor` `zIndex` `geodesic` `clickable` | `onClick { event -> }` |

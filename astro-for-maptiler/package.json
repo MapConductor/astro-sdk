@@ -1,0 +1,39 @@
+{
+  "name": "@mapconductor/astro-for-maptiler",
+  "version": "0.1.0",
+  "description": "MapTiler map view for MapConductor's Astro SDK",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./dsl": "./src/dsl.ts"
+  },
+  "mapconductor": {
+    "dsl": "./dsl"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "maps",
+    "maptiler",
+    "astro",
+    "astro-component",
+    "withastro"
+  ],
+  "author": "MapConductor",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@mapconductor/astro-sdk": "^0.1.0",
+    "@mapconductor/js-for-maptiler": "^0.6.0",
+    "@mapconductor/js-sdk-core": "^0.5.0",
+    "maplibre-gl": "^6.16.0"
+  },
+  "peerDependencies": {
+    "astro": ">=5.0.0"
+  },
+  "devDependencies": {
+    "astro": "^7.5.2",
+    "typescript": "^5.9.3"
+  }
+}

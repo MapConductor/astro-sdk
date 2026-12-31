@@ -1,0 +1,38 @@
+---
+// MapboxMapView2D (Mercator by default): react-for-mapbox's / vue-for-mapbox's MapBoxMapView2D.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MapProjection, MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import { MapboxDesign } from './design';
+
+interface Props {
+  id?: string;
+  /**
+   * The Mapbox access token (`useMapboxViewState({ accessToken })`). Only `mapbox://` styles need
+   * one. It reaches the browser, as with any Mapbox web map: use a public token restricted to
+   * your site's URLs. Defaults to PUBLIC_MAPBOX_ACCESS_TOKEN.
+   */
+  accessToken?: string;
+  /** Initial camera (`useMapboxViewState({ cameraPosition })`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`useMapboxViewState({ mapDesignType })`). */
+  mapDesignType?: MapboxDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  projection?: MapProjection;
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, accessToken = import.meta.env.PUBLIC_MAPBOX_ACCESS_TOKEN, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = { ...Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-'))), accessToken };
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-mapbox-map-view-2d" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-mapbox/client';</script>

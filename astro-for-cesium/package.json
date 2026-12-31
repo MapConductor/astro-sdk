@@ -1,0 +1,39 @@
+{
+  "name": "@mapconductor/astro-for-cesium",
+  "version": "0.1.0",
+  "description": "Cesium map view for MapConductor's Astro SDK",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./dsl": "./src/dsl.ts"
+  },
+  "mapconductor": {
+    "dsl": "./dsl"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "maps",
+    "cesium",
+    "astro",
+    "astro-component",
+    "withastro"
+  ],
+  "author": "MapConductor",
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@mapconductor/astro-sdk": "^0.1.0",
+    "@mapconductor/js-for-cesium": "^0.6.0",
+    "@mapconductor/js-sdk-core": "^0.5.0",
+    "cesium": "^1.146.0"
+  },
+  "peerDependencies": {
+    "astro": ">=5.0.0"
+  },
+  "devDependencies": {
+    "astro": "^7.5.2",
+    "typescript": "^5.9.3"
+  }
+}

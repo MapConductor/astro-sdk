@@ -1,0 +1,1 @@
+{ "extends": "astro/tsconfigs/strictest", "compilerOptions": { "noUnusedLocals": true, "exactOptionalPropertyTypes": false, "noPropertyAccessFromIndexSignature": false }, "include": ["src"] }

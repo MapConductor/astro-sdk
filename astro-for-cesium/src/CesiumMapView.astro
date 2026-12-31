@@ -1,0 +1,37 @@
+---
+// CesiumMapView: react-for-cesium's / vue-for-cesium's CesiumMapView.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import type { CesiumViewerOptions } from './CesiumMapViewElement';
+import { CesiumDesign } from './design';
+
+interface Props {
+  id?: string;
+  /** Initial camera (`useCesiumMapViewState({ cameraPosition })`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`useCesiumMapViewState({ mapDesignType })`). */
+  mapDesignType?: CesiumDesign;
+  /**
+   * Cesium `Viewer` options (react-for-cesium's `options`), over the provider's defaults.
+   * Plain data only (`{ timeline: true }`): Cesium objects cannot be sent from the server.
+   */
+  options?: CesiumViewerOptions;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-')));
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-cesium-map-view" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-cesium/client';</script>

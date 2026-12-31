@@ -1,0 +1,37 @@
+---
+// MapKitMapView: react-for-mapkit's / vue-for-mapkit's MapKitMapView.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import { MapKitMapDesign } from './design';
+
+interface Props {
+  id?: string;
+  /**
+   * The MapKit JS authorization token, a JWT (`useMapKitViewState({ token })`). It reaches the
+   * browser, as with any MapKit JS map: restrict it to your site's origin when you make it.
+   * Defaults to PUBLIC_MAPKIT_TOKEN.
+   */
+  token?: string;
+  /** Initial camera (`useMapKitViewState({ cameraPosition })`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`useMapKitViewState({ mapDesignType })`). */
+  mapDesignType?: MapKitMapDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, token = import.meta.env.PUBLIC_MAPKIT_TOKEN, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = { ...Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-'))), token };
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-mapkit-map-view" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-mapkit/client';</script>

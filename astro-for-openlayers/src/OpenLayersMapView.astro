@@ -1,0 +1,34 @@
+---
+// OpenLayersMapView: react-for-openlayers's / vue-for-openlayers's OpenLayersMapView.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import type { OpenLayersConfig } from '@mapconductor/js-for-openlayers';
+import { OpenLayersDesign } from './design';
+
+interface Props {
+  id?: string;
+  /** Initial camera (`rememberOpenLayersMapViewState(cameraPosition = ...)`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`rememberOpenLayersMapViewState(mapDesign = ...)`). */
+  mapDesignType?: OpenLayersDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  /** OpenLayers' own map options, minus `target` (plain data only: they are sent to the browser as JSON). */
+  options?: OpenLayersConfig['options'];
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-')));
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-openlayers-map-view" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-openlayers/client';</script>

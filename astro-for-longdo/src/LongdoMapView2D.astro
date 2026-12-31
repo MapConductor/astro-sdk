@@ -1,0 +1,36 @@
+---
+// LongdoMapView2D: react-for-longdo's / vue-for-longdo's LongdoMapView2D, the same map as LongdoMapView.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import { LongdoDesign } from './design';
+
+interface Props {
+  id?: string;
+  /**
+   * The Longdo Map API key (`useLongdoViewState({ apiKey })`). It reaches the browser, as with any
+   * Longdo web map: register it for your site's domain. Defaults to PUBLIC_LONGDO_API_KEY.
+   */
+  apiKey?: string;
+  /** Initial camera (`useLongdoViewState({ cameraPosition })`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`useLongdoViewState({ mapDesignType })`). */
+  mapDesignType?: LongdoDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, apiKey = import.meta.env.PUBLIC_LONGDO_API_KEY, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = { ...Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-'))), apiKey };
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-longdo-map-view-2d" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-longdo/client';</script>
