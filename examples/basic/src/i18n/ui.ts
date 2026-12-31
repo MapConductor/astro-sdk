@@ -7,7 +7,7 @@ export const LANGUAGES = ['ja'] as const;
 export type Language = (typeof LANGUAGES)[number];
 export const DEFAULT_LANGUAGE: Language = 'ja';
 
-export const CATEGORIES = ['start', 'bubble', 'marker', 'shape', 'layer', 'extension', 'script'] as const;
+export const CATEGORIES = ['start', 'provider', 'bubble', 'marker', 'shape', 'layer', 'extension', 'script'] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 interface Ui {
@@ -29,6 +29,7 @@ export const UI: Record<Language, Ui> = {
     siteDescription: 'Markdown の中に地図を書く。```mapconductor のコードブロックで書いたサンプル集です。',
     categories: {
       start: 'はじめに',
+      provider: 'プロバイダ',
       bubble: '吹き出し',
       marker: 'マーカー',
       shape: '図形',

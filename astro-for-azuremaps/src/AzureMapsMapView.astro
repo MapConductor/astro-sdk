@@ -1,0 +1,37 @@
+---
+// AzureMapsMapView: react-for-azuremaps's / vue-for-azuremaps's AzureMapsMapView.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import { AzureMapsDesign } from './design';
+
+interface Props {
+  id?: string;
+  /**
+   * The Azure Maps subscription key (`useAzureMapsViewState({ subscriptionKey })`). It reaches
+   * the browser, as with any Azure Maps web map: restrict it to your site's origins.
+   * Defaults to PUBLIC_AZURE_MAPS_SUBSCRIPTION_KEY.
+   */
+  subscriptionKey?: string;
+  /** Initial camera (`useAzureMapsViewState({ cameraPosition })`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`useAzureMapsViewState({ mapDesignType })`). */
+  mapDesignType?: AzureMapsDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, subscriptionKey = import.meta.env.PUBLIC_AZURE_MAPS_SUBSCRIPTION_KEY, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = { ...Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-'))), subscriptionKey };
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-azuremaps-map-view" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-azuremaps/client';</script>

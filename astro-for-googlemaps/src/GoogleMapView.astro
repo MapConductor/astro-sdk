@@ -1,0 +1,40 @@
+---
+// GoogleMapView (3D, Map3DElement): react-for-googlemaps's / vue-for-googlemaps's GoogleMapView.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MarkerTilingOptions } from '@mapconductor/js-sdk-core';
+import type { GoogleMapDesignType } from './design';
+
+interface Props {
+  id?: string;
+  /**
+   * The Maps JS API key (`useGoogleMapViewState({ apiKey })`). It reaches the browser, as with any
+   * Google web map: restrict it to your site's referrers. Defaults to PUBLIC_GOOGLE_MAPS_API_KEY.
+   */
+  apiKey?: string;
+  /** A Cloud map ID (`mapId` of react-for-googlemaps). Required by the 3D view. */
+  mapId?: string;
+  /** Maps JS API version (`weekly`, `beta`, `alpha`, ...). */
+  version?: string;
+  /** Comma-separated Maps JS API libraries to load (e.g. `"maps3d"`). */
+  libraries?: string;
+  /** Initial camera (`useGoogleMapViewState({ cameraPosition })`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`useGoogleMapViewState({ mapDesignType })`). Normal, Satellite or Hybrid only. */
+  mapDesignType?: GoogleMapDesignType;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, apiKey = import.meta.env.PUBLIC_GOOGLE_MAPS_API_KEY, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = { ...Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-'))), apiKey };
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-google-map-view" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-googlemaps/client';</script>

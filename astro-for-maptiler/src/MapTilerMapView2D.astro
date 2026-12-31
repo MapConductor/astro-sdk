@@ -1,0 +1,37 @@
+---
+// MapTilerMapView2D (Mercator by default): react-for-maptiler's / vue-for-maptiler's MapTilerMapView2D.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MapProjection, MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import { MapTilerDesign } from './design';
+
+interface Props {
+  id?: string;
+  /**
+   * The MapTiler Cloud API key (`useMapTilerViewState({ apiKey })`). It reaches the browser, as with
+   * any MapTiler web map: restrict it to your site's origins. Defaults to PUBLIC_MAPTILER_API_KEY.
+   */
+  apiKey?: string;
+  /** Initial camera (`useMapTilerViewState({ cameraPosition })`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`useMapTilerViewState({ mapDesignType })`). */
+  mapDesignType?: MapTilerDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  projection?: MapProjection;
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, apiKey = import.meta.env.PUBLIC_MAPTILER_API_KEY, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = { ...Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-'))), apiKey };
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-maptiler-map-view-2d" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-maptiler/client';</script>

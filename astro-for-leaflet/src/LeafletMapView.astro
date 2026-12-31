@@ -1,0 +1,34 @@
+---
+// LeafletMapView: react-for-leaflet's / vue-for-leaflet's LeafletMapView.
+// `state` is built in the browser from these props; take it with
+// getMapViewState(id). Callbacks are set from a script on getMapView(id).
+import { MapViewHost } from '@mapconductor/astro-sdk';
+import type { CameraRestriction, CircleTilingOptions, GeoRectBounds, MapCameraPosition, MapCameraPositionInterface,
+  MarkerTilingOptions, PolylineTilingOptions } from '@mapconductor/js-sdk-core';
+import type { LeafletConfig } from '@mapconductor/js-for-leaflet';
+import { LeafletDesign } from './design';
+
+interface Props {
+  id?: string;
+  /** Initial camera (`rememberLeafletMapViewState(cameraPosition = ...)`). */
+  cameraPosition?: MapCameraPosition | MapCameraPositionInterface;
+  /** Initial design (`rememberLeafletMapViewState(mapDesign = ...)`). */
+  mapDesignType?: LeafletDesign;
+  maxZoom?: number;
+  minZoom?: number;
+  restrictBounds?: GeoRectBounds;
+  cameraRestriction?: CameraRestriction | null;
+  markerTilingOptions?: MarkerTilingOptions;
+  polylineTilingOptions?: PolylineTilingOptions;
+  circleTilingOptions?: CircleTilingOptions;
+  /** Leaflet's own map options (plain data only: they are sent to the browser as JSON). */
+  options?: LeafletConfig['options'];
+  class?: string;
+  style?: string;
+}
+const { id, class: className, style, ...rest } = Astro.props as Props & Record<string, unknown>;
+const params = Object.fromEntries(Object.entries(rest).filter(([k]) => !k.startsWith('data-')));
+const data = Object.fromEntries(Object.entries(rest).filter(([k]) => k.startsWith('data-')));
+---
+<MapViewHost tag="mc-leaflet-map-view" id={id} class={className} style={style} params={params} {...data}><slot /></MapViewHost>
+<script>import '@mapconductor/astro-for-leaflet/client';</script>
