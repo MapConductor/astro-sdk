@@ -264,18 +264,36 @@ export class HeatmapPointElement extends HTMLElement {
   }
 }
 
-/** `<mc-heatmap-points>`: vue-heatmap's `HeatmapPoints` — `.states = [...]` replaces them all. */
+interface PointsParams {
+  /** A block's `HeatmapPoints { states = [HeatmapPointState(…), …] }`. */
+  states?: (PointParams & { id?: string })[];
+}
+
+/**
+ * `<mc-heatmap-points>`: vue-heatmap's `HeatmapPoints` — `.states = [...]`
+ * replaces them all. A block's points come in `params` (`{ states: [...] }`).
+ */
 export class HeatmapPointsElement extends HTMLElement {
   private collector: OverlayCollector<HeatmapPointState> | null = null;
   private pending: HeatmapPointState[] = [];
+  /** A script assigned `.states`: they win over `params`. */
+  private assigned = false;
+
+  private static fromParams(params: string | null): HeatmapPointState[] {
+    if (!params) return [];
+    const { states = [] } = decodeParams<PointsParams>(params);
+    return states.map((p) => new HeatmapPointState({ position: createGeoPoint(p.position), weight: p.weight, id: p.id ?? null }));
+  }
 
   get states(): HeatmapPointState[] { return this.pending; }
   set states(next: HeatmapPointState[]) {
+    this.assigned = true;
     this.pending = next;
     this.collector?.replaceAll([...next]);
   }
 
   connectedCallback(): void {
+    if (!this.assigned) this.pending = HeatmapPointsElement.fromParams(this.getAttribute('params'));
     afterMoves(this, () => {
       const overlay = overlayOf(this);
       this.collector = overlay ? pointCollectorFor(overlay) : null;

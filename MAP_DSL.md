@@ -394,7 +394,7 @@ GeoJSONLayer {
   インタプリタも入れ子のまま足す・消す。`mapScope: true` の要素は子の地図スコープになる（`data-mc-map`、
   クラスタグループのコンポーネントと同じ）。
 - いまある拡張の定義: `GeoJSONLayer` / `KMLLayer`（`source`、`onClick { feature, position -> }`）、
-  `HeatmapOverlay { HeatmapPoint }`、`PMTilesRasterLayer` / `GeoPackageRasterLayer`（`url` はファイル、`attribution` は
+  `HeatmapOverlay { HeatmapPoint }`（多くの点は Android と同じく `HeatmapPoints { states = [HeatmapPointState(position = …, weight = …), …] }`）、`PMTilesRasterLayer` / `GeoPackageRasterLayer`（`url` はファイル、`attribution` は
   1 行の Markdown）、`VectorTileLayer`（`style` はスタイルのファイル）、`MarkerClusterGroup { Marker }`（値で渡せる
   設定だけ。`clusterIconProvider` などの関数は入れない。アイコンは下の `clusterIcons`）。
 - **クラスタのアイコン**（`clusterIcons`、2026-12-31）: Android の `clusterIconProvider`（件数 → アイコンの関数）を
