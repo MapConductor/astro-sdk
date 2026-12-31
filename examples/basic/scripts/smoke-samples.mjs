@@ -1,7 +1,7 @@
 // Every sample page (src/content/samples/<page>/ja.md): its maps load without a
 // console error, and what each page shows or does on a click.
 // Run against a running `astro preview`: BASE=http://localhost:4392 node scripts/smoke-samples.mjs <screenshot dir>
-import { readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 const BASE = process.env.BASE ?? 'http://localhost:4392';
@@ -424,6 +424,49 @@ for (const id of PAGES) {
   const { page } = await open('/ja/threejs-object/');
   const canvases = await page.evaluate(() => document.querySelectorAll('#threejs-map canvas').length);
   ok('threejs-object: the three.js canvas is over the map', canvases >= 2, canvases);
+  await page.close();
+}
+
+// The other languages: their pages load and open the bubble they write; a page not written
+// in the language yet is the Japanese one, marked as such. The sidebar is the language's.
+const LANGS = ['en', 'de', 'es-419', 'th', 'hi'];
+const PROVIDER_HEADING = { en: 'Providers', de: 'Kartenanbieter', 'es-419': 'Proveedores', th: 'ผู้ให้บริการแผนที่', hi: 'प्रोवाइडर' };
+const sampleFile = (id, lang) => new URL(`../src/content/samples/${id}/${lang}.md`, import.meta.url);
+for (const lang of LANGS) {
+  const written = PAGES.filter((id) => existsSync(sampleFile(id, lang)));
+  ok(`${lang}: the provider pages are written`, written.filter((id) => id.endsWith('-map')).length === 13, written);
+  for (const id of written) {
+    const { page, errors } = await open(`/${lang}/${id}/`);
+    const state = await page.evaluate(() => ({
+      maps: [...document.querySelectorAll('.mapconductor-map > [data-mc-map]')].map((m) => !!m.controller),
+      htmlLang: document.documentElement.lang,
+      articleLang: document.querySelector('article.markdown').getAttribute('lang'),
+      headings: [...document.querySelectorAll('.sidebar h2')].map((h) => h.textContent),
+    }));
+    ok(`${lang}/${id}: maps load, the page and sidebar in ${lang}`, state.maps.length > 0 && state.maps.every(Boolean) &&
+      state.htmlLang === lang && state.articleLang === null && state.headings.includes(PROVIDER_HEADING[lang]), state);
+    const real = PROVIDER_PAGE.test(id) ? errors.filter((e) => !KEY_ORIGIN_ERRORS.some((re) => re.test(e))) : errors;
+    ok(`${lang}/${id}: no console errors`, real.length === 0, real);
+    // The station's bubble, in the language (not on the pages whose key refuses this origin).
+    const station = readFileSync(sampleFile(id, lang), 'utf8').match(/content \{ \*\*(.+?)\*\*/)?.[1];
+    if (station && !PROVIDER_PAGE.test(id)) {
+      const ids = await page.evaluate(() => [...document.querySelectorAll('.mapconductor-map > [data-mc-map]')].map((m) => m.id));
+      const map = ids[ids.length - 1];
+      await page.evaluate((id) => document.getElementById(id).scrollIntoView({ block: 'center' }), map);
+      await page.waitForTimeout(2000);
+      await click(page, 35.6812, 139.7671, map, -15);
+      // A slow map (ArcGIS 2D under load) opens it a moment later.
+      await page.waitForFunction(() => [...document.querySelectorAll('mc-info-bubble')]
+        .some((b) => getComputedStyle(b).visibility === 'visible'), null, { timeout: 8000 }).catch(() => {});
+      const b = await bubbles(page);
+      ok(`${lang}/${id}: the marker opens its bubble (${station})`, b.some((t) => t.startsWith(station)), b);
+      await page.screenshot({ path: `${out}/${lang}-${id}.png` });
+    }
+    await page.close();
+  }
+  const { page } = await open(`/${lang}/hello-map/`);
+  const fallback = await page.evaluate(() => document.querySelector('article.markdown').getAttribute('lang'));
+  ok(`${lang}: a page not written in it yet is the Japanese one, marked lang="ja"`, fallback === 'ja', fallback);
   await page.close();
 }
 

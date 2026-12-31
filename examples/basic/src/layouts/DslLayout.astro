@@ -20,6 +20,8 @@ const index = samples.findIndex((s) => idOf(s).page === current);
 const previous = index > 0 ? samples[index - 1] : undefined;
 const next = index >= 0 && index < samples.length - 1 ? samples[index + 1] : undefined;
 const href = (s: Sample) => `/${lang}/${idOf(s).page}/`;
+// A page not written in this language yet is the default language's: say so to the browser.
+const written = entry ? idOf(entry).lang : lang;
 ---
 <!doctype html>
 <html lang={lang}>
@@ -55,7 +57,7 @@ const href = (s: Sample) => `/${lang}/${idOf(s).page}/`;
         })}
       </nav>
       <main class="content">
-        <article class="markdown">
+        <article class="markdown" lang={written !== lang ? written : undefined}>
           <slot />
         </article>
         {entry && (
