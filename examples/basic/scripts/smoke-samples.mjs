@@ -438,14 +438,14 @@ for (const id of PAGES) {
   await page.close();
 }
 
-// The other languages: their pages load and open the bubble they write; a page not written
-// in the language yet is the Japanese one, marked as such. The sidebar is the language's.
+// The other languages: every page is written in each, loads without errors and has the
+// language's sidebar; the provider pages open the bubble they write.
 const LANGS = ['en', 'de', 'es-419', 'th', 'hi'];
 const PROVIDER_HEADING = { en: 'Providers', de: 'Kartenanbieter', 'es-419': 'Proveedores', th: 'ผู้ให้บริการแผนที่', hi: 'प्रोवाइडर' };
 const sampleFile = (id, lang) => new URL(`../src/content/samples/${id}/${lang}.md`, import.meta.url);
 for (const lang of LANGS) {
   const written = PAGES.filter((id) => existsSync(sampleFile(id, lang)));
-  ok(`${lang}: the provider pages are written`, written.filter((id) => id.endsWith('-map')).length === 13, written);
+  ok(`${lang}: every page is written`, written.length === PAGES.length, PAGES.filter((id) => !written.includes(id)));
   for (const id of written) {
     const { page, errors } = await open(`/${lang}/${id}/`);
     const state = await page.evaluate(() => ({
@@ -459,7 +459,8 @@ for (const lang of LANGS) {
     const real = PROVIDER_PAGE.test(id) ? errors.filter((e) => !KEY_ORIGIN_ERRORS.some((re) => re.test(e))) : errors;
     ok(`${lang}/${id}: no console errors`, real.length === 0, real);
     // The station's bubble, in the language (not on the pages whose key refuses this origin).
-    const station = readFileSync(sampleFile(id, lang), 'utf8').match(/content \{ \*\*(.+?)\*\*/)?.[1];
+    const source = readFileSync(sampleFile(id, lang), 'utf8');
+    const station = /^category: provider$/m.test(source) ? source.match(/content \{ \*\*(.+?)\*\*/)?.[1] : null;
     if (station && !PROVIDER_PAGE.test(id)) {
       const ids = await page.evaluate(() => [...document.querySelectorAll('.mapconductor-map > [data-mc-map]')].map((m) => m.id));
       const map = ids[ids.length - 1];
@@ -475,10 +476,6 @@ for (const lang of LANGS) {
     }
     await page.close();
   }
-  const { page } = await open(`/${lang}/hello-map/`);
-  const fallback = await page.evaluate(() => document.querySelector('article.markdown').getAttribute('lang'));
-  ok(`${lang}: a page not written in it yet is the Japanese one, marked lang="ja"`, fallback === 'ja', fallback);
-  await page.close();
 }
 
 console.log(JSON.stringify(res, null, 2));
