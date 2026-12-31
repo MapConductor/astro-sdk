@@ -25,6 +25,8 @@ import {
   MapViewBinder,
   infoBubbleOffset,
   resolveMapAttributions,
+  sortInfoBubblesForStacking,
+  toNativeHeading,
 } from '@mapconductor/js-sdk-core';
 import { decodeParams } from '../codec';
 import { MAP_HOST_ATTR, afterMoves, deferDisconnect, lazyState, scopeFor, type InfoBubbleEntry, type MapViewScope } from './scope';
@@ -412,12 +414,43 @@ export abstract class MapViewElement<
   private layoutBubbles(ctrl: C): void {
     if (this.bubbles.length === 0) return;
     if (!ScreenProjectionRequirement.check(this.state.serviceRegistry, 'this provider', 'InfoBubble')) return;
+    this.stackBubbles();
     for (const entry of this.bubbles) {
       const p = ctrl.holder.toScreenOffset(entry.positionProvider());
       if (p instanceof Promise) {
         void p.then((offset) => this.placeBubble(entry, offset));
       } else {
         this.placeBubble(entry, p);
+      }
+    }
+  }
+
+  /**
+   * The bubbles stacked as their markers (js-sdk-core's sortInfoBubblesForStacking):
+   * the bubble of the marker in front is in front. A later sibling is drawn over an
+   * earlier one, so the bubbles sharing a parent are put in that order in the DOM,
+   * where they already are, and only when the order changed. A move keeps the bubble
+   * attached (it re-connects to the same map).
+   */
+  private stackBubbles(): void {
+    if (this.bubbles.length < 2) return;
+    const camera = this.state.cameraPosition;
+    const ordered = sortInfoBubblesForStacking(this.bubbles, toNativeHeading(camera.bearing ?? 0), camera.position.longitude);
+    const byParent = new Map<Element, HTMLElement[]>();
+    for (const { content } of ordered) {
+      const parent = content.parentElement;
+      if (!parent) continue;
+      byParent.set(parent, [...(byParent.get(parent) ?? []), content]);
+    }
+    for (const [parent, wanted] of byParent) {
+      if (wanted.length < 2) continue;
+      const current = [...parent.children].filter((c) => wanted.includes(c as HTMLElement));
+      if (current.every((c, i) => c === wanted[i])) continue;
+      const anchor = current[current.length - 1]!.nextSibling;
+      const move = (parent as Element & { moveBefore?: (node: Node, child: Node | null) => void }).moveBefore;
+      for (const el of wanted) {
+        if (move) move.call(parent, el, anchor);
+        else parent.insertBefore(el, anchor);
       }
     }
   }

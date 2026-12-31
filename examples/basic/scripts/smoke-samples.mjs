@@ -104,6 +104,17 @@ for (const id of PAGES) {
 {
   const { page } = await open('/ja/info-bubble-multiple/');
   const first = await bubbles(page);
+  // The bubbles stack as their markers: Coit Tower's marker (further south) is in front of
+  // Pier 39's, so where their bubbles overlap Coit Tower's is on top, though Pier 39 is written last.
+  const stack = await page.evaluate(() => {
+    const box = (name) => [...document.querySelectorAll('mc-info-bubble')].find((b) => b.textContent.includes(name)).getBoundingClientRect();
+    const [p, t] = [box('Pier 39'), box('Coit Tower')];
+    const x = Math.max(p.left, t.left) + 5;
+    const y = Math.max(p.top, t.top) + 5;
+    const overlap = x < Math.min(p.right, t.right) && y < Math.min(p.bottom, t.bottom);
+    return { overlap, top: document.elementFromPoint(x, y)?.closest('mc-info-bubble')?.textContent.trim() };
+  });
+  ok('info-bubble-multiple: the bubbles stack as their markers (Coit Tower over Pier 39)', stack.overlap && stack.top === 'Coit Tower', stack);
   await click(page, 37.75, -122.45);
   ok('info-bubble-multiple: three open at first, a map click closes all', first.length === 3 && (await bubbles(page)).length === 0, first);
   await page.close();
