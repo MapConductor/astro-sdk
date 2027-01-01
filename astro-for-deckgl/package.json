@@ -24,10 +24,11 @@
   "author": "MapConductor",
   "license": "Apache-2.0",
   "dependencies": {
+    "@deck.gl/core": "^9.4.1",
     "@mapconductor/astro-sdk": "^0.1.0",
+    "@mapconductor/js-elements": "^0.1.0",
     "@mapconductor/js-for-deckgl": "^0.6.0",
-    "@mapconductor/js-sdk-core": "^0.5.0",
-    "@deck.gl/core": "^9.4.1"
+    "@mapconductor/js-sdk-core": "^0.5.0"
   },
   "peerDependencies": {
     "astro": ">=5.0.0"
