@@ -45,7 +45,9 @@ function npmVersions(name) {
 const targets = (exp) => (typeof exp === 'string' ? [exp] : Object.values(exp ?? {}).flatMap(targets));
 
 for (const { dir, pkg } of pkgs) {
-  const packed = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: dir, encoding: 'utf8' }))[0];
+  // npm 11 prints [ { files, … } ]; npm 12 prints { "<name>": { files, … } }.
+  const out = JSON.parse(execFileSync('npm', ['pack', '--dry-run', '--json'], { cwd: dir, encoding: 'utf8' }));
+  const packed = Array.isArray(out) ? out[0] : out.files ? out : Object.values(out)[0];
   const files = new Set(packed.files.map((f) => `./${f.path}`));
   for (const target of targets(pkg.exports)) {
     if (!target.includes('*') && !files.has(target)) errors.push(`${pkg.name}: export target ${target} is not in the tarball`);
