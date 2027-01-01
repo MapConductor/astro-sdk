@@ -9,23 +9,35 @@ Inside a bubble's `content { … }` is Markdown. You can use headings, emphasis,
 A relative image path is resolved from where this document is, and the image is optimized like the page's other images.
 
 ```mapconductor show-code
+// MapLibre map view
 MapLibreMapView {
+    // Initial camera: the center as (lat, lng) and zoom (higher = closer)
     cameraPosition = MapCameraPosition(position = (37.7950, -122.4700), zoom = 13)
 
+    // The marker whose bubble is open. Setting a marker id as the initial value
+    // makes it start open
     var selected = "golden-gate-park"
 
+    // Marker for Golden Gate Park
     Marker {
-        id = "golden-gate-park"
-        position = (37.7694, -122.4862)
-        icon = DefaultMarkerIcon(fillColor = "#16a34a", label = "🌲")
+        id = "golden-gate-park"  // The marker's name
+        position = (37.7694, -122.4862)  // Where to place it (lat, lng)
+        icon = DefaultMarkerIcon(fillColor = "#16a34a", label = "🌲")  // Green pin, emoji label
+        // Put the clicked marker into selected
         onClick { marker -> selected = marker }
     }
 
+    // Clicking elsewhere on the map closes it
     onMapClick { selected = null }
 
+    // Show the bubble only while selected is not null
     if (selected != null) {
+        // Info bubble
         InfoBubble {
-            marker = selected
+            marker = selected  // Attach it to the selected marker
+            // From here down to } is Markdown (you can't write comments in it)
+            // ### is a heading, <img> an image (relative paths from this document),
+            // **…** bold, - a bullet list, [text](URL) a link
             content {
                 ### Golden Gate Park
 

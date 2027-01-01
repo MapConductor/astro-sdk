@@ -27,28 +27,43 @@ npm install @mapconductor/astro-kml
 हर फ़ीचर के लिए अलग बबल लिखने की ज़रूरत नहीं है।
 
 ```mapconductor show-code
+// MapLibre का मैप व्यू
 MapLibreMapView {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर) और zoom (जितना बड़ा, उतना पास)
+    // यहाँ क्योटो का हिगाशियामा
     cameraPosition = MapCameraPosition(position = (34.9990, 135.7820), zoom = 15)
+    // जापानी में स्थान-नामों वाला चमकीला मैप
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // दबाई गई जगह। शुरू में null (अभी दबाया नहीं गया)
     var clickedAt = null
+    // दबाए गए फ़ीचर के गुण (KML के <name> और <ExtendedData>)
     var place = null
 
+    // दबाने पर मैप को लिखे हुए रूप में लौटाने वाला बटन
     ResetButton {}
 
+    // KML फ़ाइल पढ़कर बनाने वाली लेयर (astro-kml)
+    // रंग और रेखा की मोटाई के लिए KML में लिखी स्टाइल ही इस्तेमाल होती है
     KMLLayer {
-        source = "./higashiyama.kml"
+        source = "./higashiyama.kml"  // KML फ़ाइल। relative path इस दस्तावेज़ से
+        // फ़ीचर दबाने पर। feature दबाया गया फ़ीचर, position दबाई गई जगह
         onClick { feature, position ->
             clickedAt = position
-            place = feature.properties
+            place = feature.properties  // सिर्फ़ गुण याद रखें
         }
     }
 
+    // किसी फ़ीचर पर न लगने पर ही चलता है। बबल हटाता है
     onMapClick { clickedAt = null }
 
+    // दबाया गया हो तो बबल दिखाएँ
     if (clickedAt != null) {
+        // बबल। दबाई गई जगह से जुड़ा है
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // दबाई गई जगह पर दिखाएँ
+            // सामग्री Markdown है। {{ place.name_en }} की जगह दबाए गए फ़ीचर का नाम आता है
+            // kind_en प्रकार, note_en विवरण (सब KML के <ExtendedData> के आइटम)
             content {
                 **{{ place.name_en }}** ({{ place.kind_en }})
 

@@ -18,32 +18,47 @@ npm install @mapconductor/astro-geopackage @mapconductor/astro-vectortile
 - `building` `road` `railway` `waterarea` `label`：地物。`VectorTileLayer` で、色や線の太さを決めたスタイル（`features.style.json`）を付けて表示します。
 
 ```mapconductor show-code
+// MapLibre の地図ビュー
 MapLibreMapView {
+    // 最初のカメラ: 中心の (緯度, 経度) と zoom（大きいほど拡大）
+    // 東京駅のまわり
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 16)
 
+    // 押された地物。最初は null
     var picked = null
+    // 押した場所。吹き出しを出す位置に使う
     var clickedAt = null
 
+    // GeoPackage の中の画像タイル（空中写真）を重ねる
     GeoPackageRasterLayer {
-        url = "./tokyo-station.gpkg"
-        table = "tokyo_station"
+        url = "./tokyo-station.gpkg"  // GeoPackage ファイル。相対パスはこの文書の場所から
+        table = "tokyo_station"  // ファイルの中の、画像タイルの表の名前
+        // 帰属表示（出典）。地図の右下に出る。1 行の Markdown
         attribution = "出典：[国土地理院](https://maps.gsi.go.jp/development/ichiran.html)"
     }
 
+    // 建物・道路・線路などの地物を、スタイルに従って描く
+    // （データの場所 geopackage://… と色は features.style.json の中）
     VectorTileLayer {
-        style = "./features.style.json"
-        zIndex = 1
+        style = "./features.style.json"  // MapLibre のスタイル。この文書の隣のファイル
+        zIndex = 1  // 重なり順。大きいほど上。写真より上に描く
+        // 地物が押されたとき。feature は押された地物、position は押した場所
         onClick { feature, position ->
             picked = feature
             clickedAt = position
         }
     }
 
+    // 地図が押されたら、まず吹き出しを消す
     onMapClick { clickedAt = null }
 
+    // 地物が押されていたら吹き出しを出す
     if (clickedAt != null) {
+        // 吹き出し。押した場所に付ける
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // 押した場所に出す
+            // 中身は Markdown。{{ … }} の所に var の値が入る
+            // sourceLayer は表の名前、properties はその地物の属性
             content {
                 **{{ picked.sourceLayer }}**（id {{ picked.id }}）
 

@@ -9,23 +9,35 @@ order: 2
 พาธแบบสัมพัทธ์ของรูปภาพจะอ้างอิงจากตำแหน่งของเอกสารนี้ และจะถูกปรับให้เหมาะสมเหมือนรูปภาพอื่น ๆ ในหน้า
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
     cameraPosition = MapCameraPosition(position = (37.7950, -122.4700), zoom = 13)
 
+    // หมุดที่เปิดบับเบิลอยู่ ถ้าเขียน id ของหมุดเป็นค่าเริ่มต้น
+    // จะเริ่มในสถานะเปิดอยู่ตั้งแต่แรก
     var selected = "golden-gate-park"
 
+    // หมุดของสวนโกลเดนเกต
     Marker {
-        id = "golden-gate-park"
-        position = (37.7694, -122.4862)
-        icon = DefaultMarkerIcon(fillColor = "#16a34a", label = "🌲")
+        id = "golden-gate-park"  // ชื่อของหมุด
+        position = (37.7694, -122.4862)  // ตำแหน่งที่วาง (ละติจูด, ลองจิจูด)
+        icon = DefaultMarkerIcon(fillColor = "#16a34a", label = "🌲")  // สีเขียว label ใช้อีโมจิได้
+        // ใส่หมุดที่ถูกกดลงใน selected
         onClick { marker -> selected = marker }
     }
 
+    // กดส่วนอื่นของแผนที่แล้วจะปิด
     onMapClick { selected = null }
 
+    // แสดงบับเบิลเฉพาะตอนที่ selected ไม่เป็น null
     if (selected != null) {
+        // บับเบิล
         InfoBubble {
-            marker = selected
+            marker = selected  // ติดกับหมุดที่ถูกเลือก
+            // จากตรงนี้ลงไปจนถึง } เป็น Markdown (เขียนคอมเมนต์ข้างในไม่ได้)
+            // ### คือหัวข้อ <img> คือภาพ (พาธสัมพัทธ์นับจากตำแหน่งของเอกสารนี้)
+            // **…** คือตัวหนา - คือรายการหัวข้อย่อย [ข้อความ](URL) คือลิงก์
             content {
                 ### Golden Gate Park
 

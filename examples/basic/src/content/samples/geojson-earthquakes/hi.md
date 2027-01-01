@@ -12,30 +12,46 @@ order: 2
 यहाँ क्लिक किए गए भूकंप को `var quake` में रखा गया है, और बबल के टेक्स्ट में `{{ quake.properties.mag }}` की तरह उसकी जानकारी दिखाई गई है।
 
 ```mapconductor show-code
+// MapLibre का समतल (2D) मैप व्यू। पूरी दुनिया एक ही मैप पर दिखाता है
 MapLibreMapView2D {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर) और zoom
+    // zoom = 1.3 पर प्रशांत महासागर केंद्र में, लगभग पूरी दुनिया दिखती है
+    // दशमलव मान भी लिख सकते हैं
     cameraPosition = MapCameraPosition(position = (15.0, 160.0), zoom = 1.3)
+    // जापानी में स्थान-नामों वाला शांत रंगों का मैप
     mapDesign = MapLibreDesign.MapTilerBasicJa
 
+    // दबाया गया भूकंप (GeoJSON का 1 फ़ीचर)। शुरू में null
     var quake = null
+    // दबाई गई जगह। बबल कहाँ दिखे, यह तय करने में काम आती है
     var clickedAt = null
 
+    // GeoJSON फ़ाइल पढ़कर बनाने वाली लेयर (astro-geojson)
     GeoJSONLayer {
-        source = "./earthquakes.geojson"
-        fillColor = "#dc2626cc"
-        strokeColor = Color.White
-        strokeWidth = 1
-        pointRadius = 4
+        source = "./earthquakes.geojson"  // भूकंपों का GeoJSON। relative path इस दस्तावेज़ से
+        fillColor = "#dc2626cc"  // बिंदु का भराव ("#RRGGBBAA"। cc यानी काफ़ी अपारदर्शी)
+        strokeColor = Color.White  // बिंदु के किनारे का रंग
+        strokeWidth = 1  // किनारे की मोटाई (स्क्रीन पर px)
+        pointRadius = 4  // बिंदु की त्रिज्या (स्क्रीन पर px)
+        // बिंदु दबाने पर। दो आर्ग्युमेंट मिलते हैं
+        // feature दबाया गया भूकंप (GeoJSON का 1 फ़ीचर), position दबाई गई जगह
         onClick { feature, position ->
             quake = feature
             clickedAt = position
         }
     }
 
+    // किसी बिंदु पर न लगने पर ही चलता है। बबल हटाता है
     onMapClick { clickedAt = null }
 
+    // दबाया गया हो तो बबल दिखाएँ
     if (clickedAt != null) {
+        // बबल। मार्कर से नहीं, जगह से जुड़ा है
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // दबाई गई जगह पर दिखाएँ
+            // सामग्री Markdown है। {{ … }} की जगह var का मान आता है
+            // quake.properties.mag यानी GeoJSON के properties का mag (तीव्रता)
+            // <br> नई लाइन है
             content {
                 **मैग्नीट्यूड {{ quake.properties.mag }}**
 

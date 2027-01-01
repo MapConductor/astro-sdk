@@ -14,14 +14,22 @@ npm install @mapconductor/astro-heatmap
 ```
 
 ```mapconductor show-code
+// MapLibre map view
 MapLibreMapView {
+    // Initial camera: the center as (lat, lng) and zoom (higher = closer)
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 13)
+    // A black-and-white map with place names in Japanese (so the colors stand out)
     mapDesign = MapLibreDesign.MapTilerTonerJa
 
+    // Heatmap (astro-heatmap). The more points in an area, the darker the color
     HeatmapOverlay {
-        radiusPx = 40
-        opacity = 0.8
+        radiusPx = 40  // How far one point spreads (px on screen)
+        opacity = 0.8  // Opacity (0 to 1)
+        // Pass the heatmap points all at once
         HeatmapPoints {
+            // The list of points. HeatmapPointState's position is (lat, lng)
+            // Writing weight = … sets that point's weight (default 1)
+            // Here, 120 post offices around Tokyo Station
             states = [
                 HeatmapPointState(position = (35.68056, 139.76938)),
                 HeatmapPointState(position = (35.67985, 139.76477)),

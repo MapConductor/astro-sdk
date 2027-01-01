@@ -27,28 +27,44 @@ KML ของแผนที่นี้ (`higashiyama.kml`) มีวัดแ�
 ไม่ต้องเขียนบับเบิลแยกสำหรับแต่ละฟีเจอร์
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
+    // ในที่นี้คือฮิงาชิยามะ เกียวโต
     cameraPosition = MapCameraPosition(position = (34.9990, 135.7820), zoom = 15)
+    // แผนที่โทนสว่างที่ชื่อสถานที่เป็นภาษาญี่ปุ่น
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // ตำแหน่งที่กด เริ่มต้นเป็น null (ยังไม่ได้กด)
     var clickedAt = null
+    // แอตทริบิวต์ของฟีเจอร์ที่ถูกกด (<name> และ <ExtendedData> ของ KML)
     var place = null
 
+    // ปุ่มที่กดแล้วคืนแผนที่กลับสู่สถานะตามที่เขียนไว้
     ResetButton {}
 
+    // เลเยอร์ที่อ่านไฟล์ KML แล้ววาด (astro-kml)
+    // สีและความหนาของเส้นจะใช้สไตล์ที่เขียนไว้ใน KML ตามนั้น
     KMLLayer {
-        source = "./higashiyama.kml"
+        source = "./higashiyama.kml"  // ไฟล์ KML พาธสัมพัทธ์นับจากตำแหน่งของเอกสารนี้
+        // เมื่อฟีเจอร์ถูกกด feature คือฟีเจอร์ที่ถูกกด position คือตำแหน่งที่กด
         onClick { feature, position ->
             clickedAt = position
-            place = feature.properties
+            place = feature.properties  // จำไว้เฉพาะแอตทริบิวต์
         }
     }
 
+    // ถูกเรียกเฉพาะตอนที่ไม่โดนฟีเจอร์ใดเลย ให้ซ่อนบับเบิล
     onMapClick { clickedAt = null }
 
+    // ถ้ามีการกดอยู่ ให้แสดงบับเบิล
     if (clickedAt != null) {
+        // บับเบิล ติดกับตำแหน่งที่กด
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // แสดงที่ตำแหน่งที่กด
+            // เนื้อหาเป็น Markdown ตรง {{ place.name_en }} จะใส่ชื่อของฟีเจอร์ที่กด
+            // kind_en คือประเภท note_en คือคำอธิบาย
+            // (ทั้งหมดเป็นรายการใน <ExtendedData> ของ KML)
             content {
                 **{{ place.name_en }}** ({{ place.kind_en }})
 

@@ -21,30 +21,51 @@ npm install @mapconductor/astro-marker-clustering
 ```
 
 ```mapconductor show-code
+// MapLibre का मैप व्यू
 MapLibreMapView {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर) और zoom (जितना बड़ा, उतना पास)
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 11)
+    // जापानी में स्थान-नामों वाला चमकीला मैप
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // दबाया गया डाकघर मार्कर। शुरू में null (कोई नहीं)
     var selected = null
 
+    // क्लस्टरिंग: अंदर के मार्करों में से स्क्रीन पर पास वालों को एक में मिलाता है
+    // समूह पर संख्या दिखती है। दबाने पर ज़ूम होकर अलग हो जाते हैं
     MarkerClusterGroup {
-        clusterRadiusPx = 60
+        clusterRadiusPx = 60  // स्क्रीन पर इस दूरी (px) के भीतर के मार्कर मिलाएँ
+        // समूह के आइकन। संख्या minCount या ज़्यादा हो, उनमें सबसे बड़ा लगता है,
+        // और संख्या लेबल बनकर ऊपर दिखती है (3 से कम पर SDK का डिफ़ॉल्ट आइकन)
+        // anchor = Offset(0.5, 0.5) इमेज के केंद्र को स्थान पर रखता है
         clusterIcons = [
+            // 3–9 मार्कर: छोटी इमेज (36dp)
             ClusterIcon(minCount = 3, icon = ImageIcon("./cluster-s.png", iconSize = 36.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
+            // 10–49 मार्कर: मध्यम (44dp)
             ClusterIcon(minCount = 10, icon = ImageIcon("./cluster-m.png", iconSize = 44.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
+            // 50 या ज़्यादा मार्कर: बड़ी इमेज (52dp)
             ClusterIcon(minCount = 50, icon = ImageIcon("./cluster-l.png", iconSize = 52.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
         ]
+        // फ़ाइल से मार्कर एक साथ पढ़ें (हर पंक्ति एक मार्कर)
         Markers {
+            // इस दस्तावेज़ के बगल की CSV। latitude व longitude कॉलम स्थान बनते हैं,
+            // बाकी कॉलम (name, address आदि) मार्कर के extra में जाते हैं
             source = "./post-offices.csv"
+            // पढ़े गए हर मार्कर पर लागू। दबाए गए को selected में रखें
             onClick { marker -> selected = marker }
         }
     }
 
+    // मैप पर कहीं और दबाने पर बंद करें
     onMapClick { selected = null }
 
+    // जब तक selected null नहीं है, तभी तक बबल दिखाएँ
     if (selected != null) {
+        // बबल
         InfoBubble {
-            marker = selected
+            marker = selected  // दबाए गए डाकघर से जोड़ें
+            // सामग्री Markdown है। {{ … }} की जगह var का मान आता है
+            // selected.extra.name यानी CSV के name कॉलम का मान
             content {
                 **{{ selected.extra.name }}**
 

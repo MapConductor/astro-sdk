@@ -9,25 +9,44 @@ order: 1
 `var selected` की शुरुआती वैल्यू मार्कर का `id` (string) रखने पर बबल शुरू से खुली हालत में रहता है।
 
 ```mapconductor show-code
+// MapLibre का मैप व्यू। { } के अंदर उस पर रखी चीज़ें लिखें
 MapLibreMapView {
+    // पहले दिखने वाली जगह और ज़ूम (कैमरे की शुरुआती स्थिति)
+    // position मैप का केंद्र (अक्षांश, देशांतर)। उत्तर/पूर्व धनात्मक,
+    // दक्षिण/पश्चिम ऋणात्मक
+    // zoom 0 पर पूरी दुनिया, हर 1 बढ़ने पर 2 गुना पास
+    // यहाँ पूरा सैन फ़्रांसिस्को शहर दिखाने वाला 10
     cameraPosition = MapCameraPosition(position = (37.7749, -122.4194), zoom = 10)
 
+    // var वह मान है जिसे मैप याद रखता है। यहाँ: जिस मार्कर का बबल खुला है
+    // शुरुआती मान में मार्कर का id (स्ट्रिंग) लिखें, तो वह मार्कर चुना हुआ
+    // शुरू होता है
+    // → शुरू से ही बबल खुला रहता है
     var selected = "simple-text-bubble"
 
+    // दबाने पर मैप को लिखे हुए रूप में लौटाने वाला बटन (ऊपर दाईं ओर)
     ResetButton {}
 
+    // मार्कर (पिन)
     Marker {
-        id = "simple-text-bubble"
-        position = (37.7749, -122.4194)
+        id = "simple-text-bubble"  // मार्कर का नाम। ऊपर के var के शुरुआती मान जैसा ही
+        position = (37.7749, -122.4194)  // जगह (अक्षांश, देशांतर)। पश्चिमी देशांतर ऋणात्मक है
+        // मानक पिन। fillColor भराव का रंग ("#RRGGBB"), label पिन के अंदर का अक्षर,
+        // labelTextColor उस अक्षर का रंग
         icon = DefaultMarkerIcon(fillColor = "#2563eb", label = "SF", labelTextColor = Color.White)
+        // मार्कर दबाने पर, दबाए गए मार्कर (marker) को selected में रखें
         onClick { marker -> selected = marker }
     }
 
+    // मैप पर मार्कर के अलावा कहीं और दबाने पर null करें → बबल बंद होता है
     onMapClick { selected = null }
 
+    // जब तक selected null नहीं है, अंदर का InfoBubble मैप पर दिखता है
     if (selected != null) {
+        // बबल
         InfoBubble {
-            marker = selected
+            marker = selected  // किस मार्कर से जोड़ना है
+            // बबल की सामग्री। { } के अंदर Markdown। छोटी हो तो एक लाइन में लिख सकते हैं
             content { San Francisco - The Golden Gate City }
         }
     }

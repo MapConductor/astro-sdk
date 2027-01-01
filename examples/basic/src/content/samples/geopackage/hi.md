@@ -18,32 +18,47 @@ npm install @mapconductor/astro-geopackage @mapconductor/astro-vectortile
 - `building` `road` `railway` `waterarea` `label`: फ़ीचर। इन्हें `VectorTileLayer` से, रंग और लाइन की मोटाई तय करने वाली स्टाइल (`features.style.json`) के साथ दिखाया जाता है।
 
 ```mapconductor show-code
+// MapLibre का मैप व्यू
 MapLibreMapView {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर) और zoom (जितना बड़ा, उतना पास)
+    // टोक्यो स्टेशन के आसपास
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 16)
 
+    // दबाया गया फ़ीचर। शुरू में null
     var picked = null
+    // दबाई गई जगह। बबल कहाँ दिखे, यह तय करने में काम आती है
     var clickedAt = null
 
+    // GeoPackage के अंदर की इमेज टाइलें (हवाई फ़ोटो) ऊपर रखें
     GeoPackageRasterLayer {
-        url = "./tokyo-station.gpkg"
-        table = "tokyo_station"
+        url = "./tokyo-station.gpkg"  // GeoPackage फ़ाइल। relative path इस दस्तावेज़ से
+        table = "tokyo_station"  // फ़ाइल के अंदर, इमेज टाइलों वाली टेबल का नाम
+        // एट्रिब्यूशन (स्रोत)। मैप के नीचे दाईं ओर दिखता है। एक लाइन का Markdown
         attribution = "स्रोत: [Geospatial Information Authority of Japan (GSI)](https://maps.gsi.go.jp/development/ichiran.html)"
     }
 
+    // इमारत, सड़क, रेल लाइन जैसे फ़ीचर स्टाइल के अनुसार बनाता है
+    // (डेटा की जगह geopackage://… और रंग features.style.json में हैं)
     VectorTileLayer {
-        style = "./features.style.json"
-        zIndex = 1
+        style = "./features.style.json"  // MapLibre की स्टाइल। इस दस्तावेज़ के बगल वाली फ़ाइल
+        zIndex = 1  // परतों का क्रम। बड़ा मान ऊपर। फ़ोटो के ऊपर बनाएँ
+        // फ़ीचर दबाने पर। feature दबाया गया फ़ीचर, position दबाई गई जगह
         onClick { feature, position ->
             picked = feature
             clickedAt = position
         }
     }
 
+    // मैप दबाने पर पहले बबल हटाएँ
     onMapClick { clickedAt = null }
 
+    // फ़ीचर दबाया गया हो तो बबल दिखाएँ
     if (clickedAt != null) {
+        // बबल। दबाई गई जगह से जुड़ा है
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // दबाई गई जगह पर दिखाएँ
+            // सामग्री Markdown है। {{ … }} की जगह var का मान आता है
+            // sourceLayer टेबल का नाम, properties उस फ़ीचर के गुण
             content {
                 **{{ picked.sourceLayer }}** (id {{ picked.id }})
 

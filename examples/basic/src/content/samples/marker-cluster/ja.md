@@ -21,30 +21,51 @@ npm install @mapconductor/astro-marker-clustering
 ```
 
 ```mapconductor show-code
+// MapLibre の地図ビュー
 MapLibreMapView {
+    // 最初のカメラ: 中心の (緯度, 経度) と zoom（大きいほど拡大）
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 11)
+    // 地名が日本語の明るい地図
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // 押された郵便局のマーカー。最初は null（なし）
     var selected = null
 
+    // クラスタリング: 中のマーカーのうち、画面の上で近いものを 1 つにまとめる
+    // まとまりには件数が出る。押すとズームして分かれる
     MarkerClusterGroup {
-        clusterRadiusPx = 60
+        clusterRadiusPx = 60  // 画面上でこの距離（px）以内のマーカーをまとめる
+        // まとまりのアイコン。件数が minCount 以上で一番大きいものが使われ、
+        // 件数がラベルとして重なる（3 件未満は SDK の既定のアイコン）
+        // anchor = Offset(0.5, 0.5) は画像の中心を位置に合わせる指定
         clusterIcons = [
+            // 3〜9 件: 小さい画像（36dp）
             ClusterIcon(minCount = 3, icon = ImageIcon("./cluster-s.png", iconSize = 36.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
+            // 10〜49 件: 中くらい（44dp）
             ClusterIcon(minCount = 10, icon = ImageIcon("./cluster-m.png", iconSize = 44.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
+            // 50 件以上: 大きい画像（52dp）
             ClusterIcon(minCount = 50, icon = ImageIcon("./cluster-l.png", iconSize = 52.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
         ]
+        // ファイルからマーカーをまとめて読み込む（1 行が 1 つのマーカー）
         Markers {
+            // この文書の隣の CSV。latitude・longitude の列が位置になり、
+            // ほかの列（name・address など）はマーカーの extra に入る
             source = "./post-offices.csv"
+            // 読み込んだどのマーカーにも付く。押されたものを selected に入れる
             onClick { marker -> selected = marker }
         }
     }
 
+    // 地図のほかの所を押したら閉じる
     onMapClick { selected = null }
 
+    // selected が null でない間だけ吹き出しを出す
     if (selected != null) {
+        // 吹き出し
         InfoBubble {
-            marker = selected
+            marker = selected  // 押された郵便局に付ける
+            // 中身は Markdown。{{ … }} の所に var の値が入る
+            // selected.extra.name は、CSV の name の列の値
             content {
                 **{{ selected.extra.name }}**
 

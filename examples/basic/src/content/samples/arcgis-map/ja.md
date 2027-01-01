@@ -29,10 +29,16 @@ PUBLIC_ARCGIS_API_KEY=…
 `ArcGISMapView` は地球儀の 3D 地図です。`tilt` を付けると斜めから見下ろします。デザインは `ArcGISDesign` から選びます。
 
 ```mapconductor show-code
+// ArcGIS の 3D の地図ビュー（地球儀）。名前を替えるだけでプロバイダが替わる
 ArcGISMapView {
+    // 最初のカメラ: 中心の (緯度, 経度)、zoom（大きいほど拡大）、
+    // tilt は真上から何度傾けて見るか（60 で斜めから見下ろす）
     cameraPosition = MapCameraPosition(position = (35.6586, 139.7454), zoom = 15, tilt = 60)
+    // 地図のデザイン。ArcGISDesign から選ぶ（Streets は道路地図）
     mapDesign = ArcGISDesign.Streets
 
+    // 東京タワーのマーカー。; で区切ると 1 行に書ける
+    // position は (緯度, 経度)、icon は標準のピンに「塔」の文字
     Marker { position = (35.6586, 139.7454); icon = DefaultMarkerIcon(label = "塔") }
 }
 ```
@@ -42,24 +48,37 @@ ArcGISMapView {
 `ArcGISMapView2D` は平面の地図です。マーカーを押すと吹き出しが開きます。
 
 ```mapconductor show-code
+// ArcGIS の平面（2D）の地図ビュー
 ArcGISMapView2D {
+    // 最初のカメラ: 中心の (緯度, 経度) と zoom（大きいほど拡大）
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 14)
+    // 明るい灰色のデザイン
     mapDesign = ArcGISDesign.LightGray
 
+    // var は地図が覚えておく値。ここでは選ばれているマーカー
+    // null は「何も選んでいない」
     var selected = null
 
+    // 東京駅のマーカー
     Marker {
-        id = "station"
-        position = (35.6812, 139.7671)
+        id = "station"  // マーカーの名前
+        position = (35.6812, 139.7671)  // 置く場所 (緯度, 経度)
+        // 標準のピン。fillColor は塗り色、label はピンの中の文字、
+        // labelTextColor はその文字の色
         icon = DefaultMarkerIcon(fillColor = Color.Red, label = "駅", labelTextColor = Color.White)
+        // 押されたマーカー（marker）を selected に入れる
         onClick { marker -> selected = marker }
     }
 
+    // 地図のマーカー以外の所が押されたら、選択を外す
     onMapClick { selected = null }
 
+    // selected が null でない間だけ吹き出しを出す
     if (selected != null) {
+        // 吹き出し
         InfoBubble {
-            marker = selected
+            marker = selected  // どのマーカーに付けるか
+            // 吹き出しの中身。{ } の中は Markdown（**…** は太字）
             content { **東京駅** — ArcGIS の 2D 地図でも、吹き出しの書き方は同じです。 }
         }
     }

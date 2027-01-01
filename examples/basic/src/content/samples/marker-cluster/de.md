@@ -21,30 +21,52 @@ npm install @mapconductor/astro-marker-clustering
 ```
 
 ```mapconductor show-code
+// Kartenansicht von MapLibre
 MapLibreMapView {
+    // Anfangskamera: Mittelpunkt (Breite, Länge) und zoom (größer = näher)
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 11)
+    // Helle Karte mit japanischen Ortsnamen
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // Marker des angeklickten Postamts. Anfangs null (keiner)
     var selected = null
 
+    // Clustering: Marker darin, die auf dem Bildschirm nah beieinander liegen,
+    // werden zu einem zusammengefasst
+    // Ein Cluster zeigt die Anzahl. Ein Klick zoomt hinein und teilt ihn auf
     MarkerClusterGroup {
-        clusterRadiusPx = 60
+        clusterRadiusPx = 60  // Marker bis zu diesem Abstand (px) zusammenfassen
+        // Symbole der Cluster. Verwendet wird das größte, dessen minCount erreicht ist,
+        // mit der Anzahl als Beschriftung (unter 3 das Standardsymbol des SDK)
+        // anchor = Offset(0.5, 0.5) legt die Bildmitte auf die Position
         clusterIcons = [
+            // 3–9: kleines Bild (36dp)
             ClusterIcon(minCount = 3, icon = ImageIcon("./cluster-s.png", iconSize = 36.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
+            // 10–49: mittleres Bild (44dp)
             ClusterIcon(minCount = 10, icon = ImageIcon("./cluster-m.png", iconSize = 44.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
+            // Ab 50: großes Bild (52dp)
             ClusterIcon(minCount = 50, icon = ImageIcon("./cluster-l.png", iconSize = 52.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
         ]
+        // Marker gesammelt aus einer Datei laden (eine Zeile = ein Marker)
         Markers {
+            // CSV neben diesem Dokument. Die Spalten latitude und longitude geben die Position,
+            // die übrigen Spalten (name, address usw.) landen in extra des Markers
             source = "./post-offices.csv"
+            // Gilt für jeden geladenen Marker. Den angeklickten in selected speichern
             onClick { marker -> selected = marker }
         }
     }
 
+    // Klick auf eine andere Stelle der Karte schließt sie
     onMapClick { selected = null }
 
+    // Die Infoblase nur zeigen, solange selected nicht null ist
     if (selected != null) {
+        // Infoblase
         InfoBubble {
-            marker = selected
+            marker = selected  // An das angeklickte Postamt hängen
+            // Inhalt ist Markdown. An {{ … }} wird der Wert einer var eingesetzt
+            // selected.extra.name ist der Wert der Spalte name der CSV
             content {
                 **{{ selected.extra.name }}**
 

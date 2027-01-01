@@ -18,32 +18,47 @@ npm install @mapconductor/astro-geopackage @mapconductor/astro-vectortile
 - `building` `road` `railway` `waterarea` `label`: ฟีเจอร์ แสดงด้วย `VectorTileLayer` พร้อมสไตล์ (`features.style.json`) ที่กำหนดสีและความหนาของเส้น
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
+    // บริเวณรอบสถานีโตเกียว
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 16)
 
+    // ฟีเจอร์ที่ถูกกด เริ่มต้นเป็น null
     var picked = null
+    // ตำแหน่งที่กด ใช้เป็นตำแหน่งแสดงบับเบิล
     var clickedAt = null
 
+    // ซ้อนไทล์ภาพ (ภาพถ่ายทางอากาศ) ที่อยู่ใน GeoPackage
     GeoPackageRasterLayer {
-        url = "./tokyo-station.gpkg"
-        table = "tokyo_station"
+        url = "./tokyo-station.gpkg"  // ไฟล์ GeoPackage พาธสัมพัทธ์นับจากตำแหน่งของเอกสารนี้
+        table = "tokyo_station"  // ชื่อตารางของไทล์ภาพในไฟล์
+        // การระบุแหล่งที่มา แสดงที่มุมขวาล่างของแผนที่ เป็น Markdown 1 บรรทัด
         attribution = "ที่มา: [สถาบันข้อมูลภูมิสารสนเทศแห่งญี่ปุ่น](https://maps.gsi.go.jp/development/ichiran.html)"
     }
 
+    // วาดฟีเจอร์อย่างอาคาร ถนน ทางรถไฟ ตามสไตล์
+    // (ตำแหน่งข้อมูล geopackage://… และสีอยู่ใน features.style.json)
     VectorTileLayer {
-        style = "./features.style.json"
-        zIndex = 1
+        style = "./features.style.json"  // สไตล์ของ MapLibre เป็นไฟล์ที่อยู่ข้างเอกสารนี้
+        zIndex = 1  // ลำดับการซ้อน ยิ่งมากยิ่งอยู่บน วาดไว้เหนือภาพถ่าย
+        // เมื่อฟีเจอร์ถูกกด feature คือฟีเจอร์ที่ถูกกด position คือตำแหน่งที่กด
         onClick { feature, position ->
             picked = feature
             clickedAt = position
         }
     }
 
+    // เมื่อแผนที่ถูกกด ให้ซ่อนบับเบิลก่อน
     onMapClick { clickedAt = null }
 
+    // ถ้ามีฟีเจอร์ถูกกดอยู่ ให้แสดงบับเบิล
     if (clickedAt != null) {
+        // บับเบิล ติดกับตำแหน่งที่กด
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // แสดงที่ตำแหน่งที่กด
+            // เนื้อหาเป็น Markdown ตรง {{ … }} จะใส่ค่าของ var
+            // sourceLayer คือชื่อตาราง properties คือแอตทริบิวต์ของฟีเจอร์นั้น
             content {
                 **{{ picked.sourceLayer }}** (id {{ picked.id }})
 

@@ -9,19 +9,28 @@ order: 1
 แหล่งที่มาที่เขียนไว้ใน `attributionRules` จะเรียงอยู่ในการระบุแหล่งที่มาที่มุมขวาล่างของแผนที่ ข้อความเป็น Markdown 1 บรรทัดและใช้ลิงก์ได้
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
+    // ในที่นี้คือบริเวณภูเขาไฟฟูจิ
     cameraPosition = MapCameraPosition(position = (35.3606, 138.7274), zoom = 11)
 
+    // เลเยอร์แรสเตอร์: ซ้อนไทล์ภาพไว้บนแผนที่
     RasterLayer {
+        // แหล่งของไทล์ UrlTemplate คือการระบุด้วยแม่แบบ URL
         source = RasterLayerSource.UrlTemplate(
+            // {z} คือระดับซูม {x}・{y} คือคอลัมน์และแถวของไทล์ แผนที่จะเติมให้ตามการแสดงผล
+            // ในที่นี้คือแผนที่มาตรฐานของสถาบันข้อมูลภูมิสารสนเทศแห่งญี่ปุ่น
             template = "https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png",
-            tileSize = 256,
-            maxZoom = 18,
+            tileSize = 256,  // ความยาวด้านของภาพไทล์ที่ให้บริการ (px)
+            maxZoom = 18,  // มีไทล์ถึงระดับซูม 18
+            // การระบุแหล่งที่มา แสดงที่มุมขวาล่างของแผนที่ ข้อความเป็น Markdown 1 บรรทัด
+            // [ข้อความ](URL) จะกลายเป็นลิงก์
             attributionRules = [
                 AttributionRule(attribution = "ที่มา: [สถาบันข้อมูลภูมิสารสนเทศแห่งญี่ปุ่น](https://maps.gsi.go.jp/development/ichiran.html)"),
             ],
         )
-        opacity = 0.8
+        opacity = 0.8  // ความทึบ 0 คือโปร่งใส 1 คือทึบ 0.8 จะเห็นแผนที่ด้านล่างเล็กน้อย
     }
 }
 ```

@@ -18,32 +18,47 @@ Die Datei `tokyo-station.gpkg` dieser Seite (etwa 4 MB) enthält zwei Arten von 
 - `building` `road` `railway` `waterarea` `label`: Geoobjekte. Sie werden mit `VectorTileLayer` und einem Stil angezeigt, der Farben und Linienstärken festlegt (`features.style.json`).
 
 ```mapconductor show-code
+// Kartenansicht von MapLibre
 MapLibreMapView {
+    // Anfangskamera: Mittelpunkt (Breite, Länge) und zoom (größer = näher)
+    // Rund um den Bahnhof Tokio
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 16)
 
+    // Das angeklickte Geoobjekt. Anfangs null
     var picked = null
+    // Die Klickstelle. Dort wird die Infoblase gezeigt
     var clickedAt = null
 
+    // Bildkacheln (Luftbilder) aus dem GeoPackage darüberlegen
     GeoPackageRasterLayer {
-        url = "./tokyo-station.gpkg"
-        table = "tokyo_station"
+        url = "./tokyo-station.gpkg"  // GeoPackage-Datei. Relative Pfade gelten ab diesem Dokument
+        table = "tokyo_station"  // Name der Tabelle mit den Bildkacheln in der Datei
+        // Quellenangabe (Attribution). Erscheint unten rechts auf der Karte. Eine Zeile Markdown
         attribution = "Quelle: [Geospatial Information Authority of Japan](https://maps.gsi.go.jp/development/ichiran.html)"
     }
 
+    // Geoobjekte wie Gebäude, Straßen und Gleise nach einer Stil-Datei zeichnen
+    // (Datenquelle geopackage://… und Farben stehen in features.style.json)
     VectorTileLayer {
-        style = "./features.style.json"
-        zIndex = 1
+        style = "./features.style.json"  // MapLibre-Stil. Die Datei neben diesem Dokument
+        zIndex = 1  // Stapelreihenfolge. Größer liegt oben. Über den Luftbildern zeichnen
+        // Beim Klick auf ein Geoobjekt. feature ist das Geoobjekt, position die Klickstelle
         onClick { feature, position ->
             picked = feature
             clickedAt = position
         }
     }
 
+    // Bei einem Klick auf die Karte zuerst die Infoblase ausblenden
     onMapClick { clickedAt = null }
 
+    // Wurde ein Geoobjekt angeklickt, die Infoblase zeigen
     if (clickedAt != null) {
+        // Infoblase. Sie hängt an der Klickstelle
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // An der Klickstelle zeigen
+            // Inhalt ist Markdown. An {{ … }} wird der Wert einer var eingesetzt
+            // sourceLayer ist der Tabellenname, properties sind die Attribute des Geoobjekts
             content {
                 **{{ picked.sourceLayer }}** (id {{ picked.id }})
 

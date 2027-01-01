@@ -14,14 +14,22 @@ npm install @mapconductor/astro-heatmap
 ```
 
 ```mapconductor show-code
+// MapLibre का मैप व्यू
 MapLibreMapView {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर) और zoom (जितना बड़ा, उतना पास)
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 13)
+    // जापानी में स्थान-नामों वाला श्वेत-श्याम मैप (ताकि रंग उभरें)
     mapDesign = MapLibreDesign.MapTilerTonerJa
 
+    // हीटमैप (astro-heatmap)। जहाँ ज़्यादा बिंदु, वहाँ गहरा रंग
     HeatmapOverlay {
-        radiusPx = 40
-        opacity = 0.8
+        radiusPx = 40  // एक बिंदु के फैलने की त्रिज्या (स्क्रीन पर px)
+        opacity = 0.8  // अपारदर्शिता (0–1)
+        // हीटमैप के बिंदु एक साथ दें
         HeatmapPoints {
+            // बिंदुओं की सूची। HeatmapPointState का position (अक्षांश, देशांतर) है
+            // weight = … लिखने पर वह उस बिंदु का भार बनता है (डिफ़ॉल्ट 1)
+            // यहाँ टोक्यो स्टेशन के आसपास के 120 डाकघर
             states = [
                 HeatmapPointState(position = (35.68056, 139.76938)),
                 HeatmapPointState(position = (35.67985, 139.76477)),

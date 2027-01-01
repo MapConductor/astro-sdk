@@ -18,27 +18,43 @@ order: 3
 नीचे के मैप में मार्कर को drag करें, क्लिक करके बबल खोलें या मैप को खिसकाएँ, फिर ऊपर दाईं ओर का बटन दबाकर देखें।
 
 ```mapconductor show-code
+// MapLibre का मैप व्यू
 MapLibreMapView {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर) और zoom (जितना बड़ा, उतना पास)
+    // रीसेट करने पर इसी कैमरे पर लौटता है
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 15)
+    // मैप का डिज़ाइन। रीसेट पर यही लौटता है
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // चुना गया मार्कर याद रखने वाला मान। शुरू में null (कोई नहीं)
+    // रीसेट करने पर सभी var यहाँ लिखे मानों पर लौटते हैं
     var selected = null
 
+    // मैप को दस्तावेज़ में लिखे रूप में लौटाने वाला, गोल तीर वाला बटन
+    // position रखने की जगह ("क्षैतिज ऊर्ध्वाधर" के 2 शब्द),
+    // label विवरण और स्क्रीन रीडर के लिए नाम
+    // ; से अलग करके एक लाइन में कई प्रॉपर्टी लिख सकते हैं
     ResetButton { position = "right top"; label = "मैप को पहले जैसा करें" }
 
+    // टोक्यो स्टेशन का मार्कर
     Marker {
-        id = "station"
-        position = (35.6812, 139.7671)
-        draggable = true
-        icon = DefaultMarkerIcon(label = "स")
+        id = "station"  // मार्कर का नाम
+        position = (35.6812, 139.7671)  // रखने की जगह (अक्षांश, देशांतर)। रीसेट पर यहीं लौटता है
+        draggable = true  // true करने पर उँगली या माउस से खींचकर हिला सकते हैं
+        icon = DefaultMarkerIcon(label = "स")  // मानक पिन पर "स" अक्षर
+        // दबाए गए मार्कर को selected में रखें
         onClick { marker -> selected = marker }
     }
 
+    // मैप पर कहीं और दबाने पर चुनाव हटाएँ
     onMapClick { selected = null }
 
+    // जब तक selected null नहीं है, तभी तक बबल दिखाएँ
     if (selected != null) {
+        // बबल
         InfoBubble {
-            marker = selected
+            marker = selected  // चुने गए मार्कर से जोड़ें
+            // बबल की सामग्री (Markdown। — के बाद भी मुख्य टेक्स्ट है)
             content { **टोक्यो स्टेशन** — drag करने के बाद भी, बटन से यह अपनी जगह पर लौट आता है। }
         }
     }
@@ -59,6 +75,9 @@ MapLibreMapView {
 `<script>` से मैप में जोड़ी गई चीज़ें इस event को सुनकर खुद को पहले जैसा कर सकती हैं।
 
 ```js
+// मैप व्यू एलिमेंट (id my-map) पर, रीसेट की सूचना (mc-reset) पाने वाला
+// handler लगाएँ
+// बटन दबाकर मैप लौटने के बाद चलता है
 document.getElementById('my-map').addEventListener('mc-reset', () => {
   // script ने जो बदला है उसे पहले जैसा करें
 });

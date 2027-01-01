@@ -14,14 +14,19 @@ npm install @mapconductor/astro-geojson
 ```
 
 ```mapconductor show-code
+// MapLibre map view
 MapLibreMapView {
+    // Initial camera: the center as (lat, lng) and zoom (higher = closer)
+    // Here, Dubai
     cameraPosition = MapCameraPosition(position = (25.255377, 55.3089185), zoom = 13)
 
+    // A layer that loads and draws a GeoJSON file (astro-geojson)
     GeoJSONLayer {
-        source = "./dubai.geojson"
+        source = "./dubai.geojson"  // The GeoJSON file, relative to this document
+        // Area fill. The last 2 digits of "#RRGGBBAA" are opacity (7f is about half)
         fillColor = "#3bb2d07f"
-        strokeColor = "#1d7082"
-        strokeWidth = 2
+        strokeColor = "#1d7082"  // Outline color
+        strokeWidth = 2  // Outline width (px on screen)
     }
 }
 ```

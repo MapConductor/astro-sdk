@@ -29,10 +29,16 @@ PUBLIC_ARCGIS_API_KEY=…
 `ArcGISMapView` เป็นแผนที่ลูกโลก 3D ใส่ `tilt` แล้วจะมองลงมาแบบเอียง เลือกดีไซน์จาก `ArcGISDesign`
 
 ```mapconductor show-code
+// มุมมองแผนที่ 3D (ลูกโลก) ของ ArcGIS แค่เปลี่ยนชื่อก็เปลี่ยนผู้ให้บริการได้
 ArcGISMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด), zoom (ยิ่งมากยิ่งขยาย)
+    // tilt คือเอียงจากมุมมองด้านบนกี่องศา (60 คือมองลงมาเฉียง ๆ)
     cameraPosition = MapCameraPosition(position = (35.6586, 139.7454), zoom = 15, tilt = 60)
+    // ดีไซน์ของแผนที่ เลือกจาก ArcGISDesign (Streets คือแผนที่ถนน)
     mapDesign = ArcGISDesign.Streets
 
+    // หมุดของโตเกียวทาวเวอร์ คั่นด้วย ; จะเขียนใน 1 บรรทัดได้
+    // position คือ (ละติจูด, ลองจิจูด) icon คือหมุดมาตรฐานที่มีตัวอักษร "ห"
     Marker { position = (35.6586, 139.7454); icon = DefaultMarkerIcon(label = "ห") }
 }
 ```
@@ -42,24 +48,37 @@ ArcGISMapView {
 `ArcGISMapView2D` เป็นแผนที่แบบแบน กดที่หมุดแล้วบับเบิลจะเปิดขึ้น
 
 ```mapconductor show-code
+// มุมมองแผนที่แบบแบน (2D) ของ ArcGIS
 ArcGISMapView2D {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 14)
+    // ดีไซน์สีเทาอ่อน
     mapDesign = ArcGISDesign.LightGray
 
+    // var คือค่าที่แผนที่จดจำไว้ ในที่นี้คือหมุดที่ถูกเลือกอยู่
+    // null คือ "ยังไม่ได้เลือกอะไร"
     var selected = null
 
+    // หมุดของสถานีโตเกียว
     Marker {
-        id = "station"
-        position = (35.6812, 139.7671)
+        id = "station"  // ชื่อของหมุด
+        position = (35.6812, 139.7671)  // ตำแหน่งที่วาง (ละติจูด, ลองจิจูด)
+        // หมุดมาตรฐาน fillColor คือสีพื้น label คือตัวอักษรในหมุด
+        // labelTextColor คือสีของตัวอักษรนั้น
         icon = DefaultMarkerIcon(fillColor = Color.Red, label = "ส", labelTextColor = Color.White)
+        // ใส่หมุดที่ถูกกด (marker) ลงใน selected
         onClick { marker -> selected = marker }
     }
 
+    // เมื่อกดส่วนอื่นของแผนที่ที่ไม่ใช่หมุด ให้ยกเลิกการเลือก
     onMapClick { selected = null }
 
+    // แสดงบับเบิลเฉพาะตอนที่ selected ไม่เป็น null
     if (selected != null) {
+        // บับเบิล
         InfoBubble {
-            marker = selected
+            marker = selected  // จะติดกับหมุดตัวไหน
+            // เนื้อหาของบับเบิล ใน { } เป็น Markdown (**…** คือตัวหนา)
             content { **สถานีโตเกียว** — บนแผนที่ 2D ของ ArcGIS ก็เขียนบับเบิลแบบเดียวกัน }
         }
     }

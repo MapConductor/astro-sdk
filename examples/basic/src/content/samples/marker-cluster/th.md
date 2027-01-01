@@ -21,30 +21,51 @@ npm install @mapconductor/astro-marker-clustering
 ```
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 11)
+    // แผนที่โทนสว่างที่ชื่อสถานที่เป็นภาษาญี่ปุ่น
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // หมุดของที่ทำการไปรษณีย์ที่ถูกกด เริ่มต้นเป็น null (ไม่มี)
     var selected = null
 
+    // การจัดกลุ่ม: รวมหมุดข้างในที่อยู่ใกล้กันบนหน้าจอให้เป็นกลุ่มเดียว
+    // กลุ่มจะแสดงจำนวน กดแล้วจะซูมเข้าและแยกออก
     MarkerClusterGroup {
-        clusterRadiusPx = 60
+        clusterRadiusPx = 60  // รวมหมุดที่อยู่ภายในระยะนี้ (px) บนหน้าจอ
+        // ไอคอนของกลุ่ม ในบรรดาอันที่จำนวนไม่น้อยกว่า minCount จะใช้อันที่ใหญ่ที่สุด
+        // และจำนวนจะซ้อนเป็นป้ายกำกับ (ต่ำกว่า 3 ใช้ไอคอนเริ่มต้นของ SDK)
+        // anchor = Offset(0.5, 0.5) คือให้จุดกึ่งกลางของภาพตรงกับตำแหน่ง
         clusterIcons = [
+            // 3–9 รายการ: ภาพเล็ก (36dp)
             ClusterIcon(minCount = 3, icon = ImageIcon("./cluster-s.png", iconSize = 36.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
+            // 10–49 รายการ: ขนาดกลาง (44dp)
             ClusterIcon(minCount = 10, icon = ImageIcon("./cluster-m.png", iconSize = 44.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
+            // 50 รายการขึ้นไป: ภาพใหญ่ (52dp)
             ClusterIcon(minCount = 50, icon = ImageIcon("./cluster-l.png", iconSize = 52.dp, anchor = Offset(0.5, 0.5), labelTextColor = Color.White)),
         ]
+        // อ่านหมุดจากไฟล์ทั้งหมดในครั้งเดียว (1 บรรทัดคือหมุด 1 อัน)
         Markers {
+            // CSV ที่อยู่ข้างเอกสารนี้ คอลัมน์ latitude・longitude จะเป็นตำแหน่ง
+            // คอลัมน์อื่น (name・address ฯลฯ) จะอยู่ใน extra ของหมุด
             source = "./post-offices.csv"
+            // ใช้กับทุกหมุดที่อ่านมา ใส่หมุดที่ถูกกดลงใน selected
             onClick { marker -> selected = marker }
         }
     }
 
+    // กดส่วนอื่นของแผนที่แล้วจะปิด
     onMapClick { selected = null }
 
+    // แสดงบับเบิลเฉพาะตอนที่ selected ไม่เป็น null
     if (selected != null) {
+        // บับเบิล
         InfoBubble {
-            marker = selected
+            marker = selected  // ติดกับที่ทำการไปรษณีย์ที่ถูกกด
+            // เนื้อหาเป็น Markdown ตรง {{ … }} จะใส่ค่าของ var
+            // selected.extra.name คือค่าในคอลัมน์ name ของ CSV
             content {
                 **{{ selected.extra.name }}**
 

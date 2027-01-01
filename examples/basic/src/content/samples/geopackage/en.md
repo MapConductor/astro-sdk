@@ -18,32 +18,47 @@ This page's `tokyo-station.gpkg` (about 4 MB) holds two kinds of data around Tok
 - `building` `road` `railway` `waterarea` `label`: features, shown with `VectorTileLayer` and a style (`features.style.json`) that sets the colors and line widths.
 
 ```mapconductor show-code
+// MapLibre map view
 MapLibreMapView {
+    // Initial camera: the center as (lat, lng) and zoom (higher = closer)
+    // Around Tokyo Station
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 16)
 
+    // The clicked feature. null at first
     var picked = null
+    // Where it was clicked. Used as the position of the bubble
     var clickedAt = null
 
+    // Overlay the image tiles (aerial photos) in the GeoPackage
     GeoPackageRasterLayer {
-        url = "./tokyo-station.gpkg"
-        table = "tokyo_station"
+        url = "./tokyo-station.gpkg"  // The GeoPackage file, relative to this document
+        table = "tokyo_station"  // Name of the image tile table inside the file
+        // Attribution (source), shown at the map's bottom right. One line of Markdown
         attribution = "Source: [Geospatial Information Authority of Japan](https://maps.gsi.go.jp/development/ichiran.html)"
     }
 
+    // Draw features such as buildings, roads and railways by the style
+    // (the data location geopackage://… and the colors are in features.style.json)
     VectorTileLayer {
-        style = "./features.style.json"
-        zIndex = 1
+        style = "./features.style.json"  // MapLibre style, a file next to this document
+        zIndex = 1  // Stacking order; higher is on top. Drawn above the photos
+        // When a feature is clicked. feature is the clicked feature, position is where
         onClick { feature, position ->
             picked = feature
             clickedAt = position
         }
     }
 
+    // When the map is clicked, first hide the bubble
     onMapClick { clickedAt = null }
 
+    // If a feature was clicked, show the bubble
     if (clickedAt != null) {
+        // Info bubble, attached to where it was clicked
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // Show it where it was clicked
+            // Content is Markdown. {{ … }} is replaced with the var's value
+            // sourceLayer is the table name, properties are that feature's attributes
             content {
                 **{{ picked.sourceLayer }}** (id {{ picked.id }})
 

@@ -14,14 +14,20 @@ npm install @mapconductor/astro-geojson
 ```
 
 ```mapconductor show-code
+// MapLibre का मैप व्यू
 MapLibreMapView {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर) और zoom (जितना बड़ा, उतना पास)
+    // यहाँ दुबई
     cameraPosition = MapCameraPosition(position = (25.255377, 55.3089185), zoom = 13)
 
+    // GeoJSON फ़ाइल पढ़कर बनाने वाली लेयर (astro-geojson)
     GeoJSONLayer {
-        source = "./dubai.geojson"
+        source = "./dubai.geojson"  // GeoJSON फ़ाइल। relative path इस दस्तावेज़ से
+        // सतह का भराव। "#RRGGBBAA" के आख़िरी 2 अंक अपारदर्शिता हैं
+        // (7f लगभग आधा पारदर्शी)
         fillColor = "#3bb2d07f"
-        strokeColor = "#1d7082"
-        strokeWidth = 2
+        strokeColor = "#1d7082"  // किनारे की रेखा का रंग
+        strokeWidth = 2  // किनारे की रेखा की मोटाई (स्क्रीन पर px)
     }
 }
 ```

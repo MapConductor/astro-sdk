@@ -29,10 +29,16 @@ Der Schlüssel gelangt in den Browser (das gilt für jede ArcGIS-Webkarte). Besc
 `ArcGISMapView` ist ein 3D-Globus. Mit `tilt` blickt die Kamera schräg nach unten. Das Design wählen Sie aus `ArcGISDesign`.
 
 ```mapconductor show-code
+// 3D-Kartenansicht (Globus) von ArcGIS. Nur der Name wechselt den Anbieter
 ArcGISMapView {
+    // Anfangskamera: Mittelpunkt (Breite, Länge), zoom (größer = näher),
+    // tilt ist die Neigung gegenüber der Senkrechten (60 = schräg von oben)
     cameraPosition = MapCameraPosition(position = (35.6586, 139.7454), zoom = 15, tilt = 60)
+    // Kartendesign, gewählt aus ArcGISDesign (Streets ist eine Straßenkarte)
     mapDesign = ArcGISDesign.Streets
 
+    // Marker am Tokyo Tower. Mit ; getrennt passt alles in eine Zeile
+    // position ist (Breite, Länge), icon die Standardnadel mit dem Buchstaben „T“
     Marker { position = (35.6586, 139.7454); icon = DefaultMarkerIcon(label = "T") }
 }
 ```
@@ -42,24 +48,37 @@ ArcGISMapView {
 `ArcGISMapView2D` ist eine flache Karte. Ein Klick auf den Marker öffnet eine Infoblase.
 
 ```mapconductor show-code
+// Ebene (2D) Kartenansicht von ArcGIS
 ArcGISMapView2D {
+    // Anfangskamera: Mittelpunkt (Breite, Länge) und zoom (größer = näher)
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 14)
+    // Hellgraues Design
     mapDesign = ArcGISDesign.LightGray
 
+    // var ist ein Wert, den sich die Karte merkt. Hier der ausgewählte Marker
+    // null bedeutet „nichts ausgewählt“
     var selected = null
 
+    // Marker am Bahnhof Tokio
     Marker {
-        id = "station"
-        position = (35.6812, 139.7671)
+        id = "station"  // Name des Markers
+        position = (35.6812, 139.7671)  // Position (Breite, Länge)
+        // Standardnadel. fillColor ist die Füllfarbe, label der Text in der Nadel,
+        // labelTextColor die Farbe dieses Textes
         icon = DefaultMarkerIcon(fillColor = Color.Red, label = "B", labelTextColor = Color.White)
+        // Den angeklickten Marker (marker) in selected speichern
         onClick { marker -> selected = marker }
     }
 
+    // Klick auf die Karte außerhalb eines Markers hebt die Auswahl auf
     onMapClick { selected = null }
 
+    // Die Infoblase nur zeigen, solange selected nicht null ist
     if (selected != null) {
+        // Infoblase
         InfoBubble {
-            marker = selected
+            marker = selected  // An welchen Marker sie gehört
+            // Inhalt der Infoblase. In { } steht Markdown (**…** ist fett)
             content { **Bahnhof Tokio** — auch auf der 2D-Karte von ArcGIS schreiben Sie Infoblasen gleich. }
         }
     }
