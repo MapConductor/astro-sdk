@@ -28,7 +28,7 @@
     "@mapconductor/js-elements": "^0.1.0",
     "@mapconductor/js-sdk-core": "^0.5.0",
     "@mapconductor/js-vectorstyle": "^0.5.0",
-    "@mapconductor/js-vectortile": "^0.6.0"
+    "@mapconductor/js-vectortile": "^0.6.1"
   },
   "peerDependencies": {
     "astro": ">=5.0.0"
