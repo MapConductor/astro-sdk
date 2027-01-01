@@ -12,30 +12,45 @@ Wenn Sie auf einen Punkt klicken, erhält `onClick` die Daten dieses Bebens. `fe
 Hier wird das angeklickte Beben in `var quake` gespeichert, und der Text der Infoblase zeigt dessen Inhalt mit Ausdrücken wie `{{ quake.properties.mag }}`.
 
 ```mapconductor show-code
+// Ebene (2D) Kartenansicht von MapLibre. Zeigt die ganze Welt auf einer Karte
 MapLibreMapView2D {
+    // Anfangskamera: Mittelpunkt (Breite, Länge) und zoom
+    // Mit zoom = 1.3 passt die Welt um den Pazifik fast ganz hinein. Auch Brüche gehen
     cameraPosition = MapCameraPosition(position = (15.0, 160.0), zoom = 1.3)
+    // Ruhige Karte mit japanischen Ortsnamen
     mapDesign = MapLibreDesign.MapTilerBasicJa
 
+    // Das angeklickte Beben (ein Geoobjekt des GeoJSON). Anfangs null
     var quake = null
+    // Die Klickstelle. Dort wird die Infoblase gezeigt
     var clickedAt = null
 
+    // Ebene, die eine GeoJSON-Datei lädt und zeichnet (astro-geojson)
     GeoJSONLayer {
-        source = "./earthquakes.geojson"
-        fillColor = "#dc2626cc"
-        strokeColor = Color.White
-        strokeWidth = 1
-        pointRadius = 4
+        source = "./earthquakes.geojson"  // Erdbeben-GeoJSON. Relativer Pfad ab diesem Dokument
+        fillColor = "#dc2626cc"  // Füllung der Punkte ("#RRGGBBAA"; cc ist recht deckend)
+        strokeColor = Color.White  // Randfarbe der Punkte
+        strokeWidth = 1  // Randbreite (px auf dem Bildschirm)
+        pointRadius = 4  // Radius der Punkte (px auf dem Bildschirm)
+        // Beim Klick auf einen Punkt. Es gibt zwei Argumente:
+        // feature ist das angeklickte Beben (ein GeoJSON-Eintrag), position die Klickstelle
         onClick { feature, position ->
             quake = feature
             clickedAt = position
         }
     }
 
+    // Nur aufgerufen, wenn kein Punkt getroffen wurde. Blendet die Infoblase aus
     onMapClick { clickedAt = null }
 
+    // Nach einem Klick die Infoblase zeigen
     if (clickedAt != null) {
+        // Infoblase. Sie hängt an einer Stelle statt an einem Marker
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // An der Klickstelle zeigen
+            // Inhalt ist Markdown. An {{ … }} wird der Wert einer var eingesetzt
+            // quake.properties.mag ist mag (Magnitude) aus den properties des GeoJSON
+            // <br> ist ein Zeilenumbruch
             content {
                 **Magnitude {{ quake.properties.mag }}**
 

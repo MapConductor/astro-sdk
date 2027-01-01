@@ -14,11 +14,18 @@ npm install @mapconductor/astro-pmtiles
 ```
 
 ```mapconductor show-code
+// Kartenansicht von MapLibre
 MapLibreMapView {
+    // Anfangskamera: Mittelpunkt (Breite, Länge) und zoom (größer = näher)
+    // Hier der Mount Whitney
     cameraPosition = MapCameraPosition(position = (36.5785, -118.2923), zoom = 13)
 
+    // Bildkacheln aus PMTiles (Kacheln in einer einzigen Datei) darüberlegen
+    // (astro-pmtiles). Gelesen werden nur die benötigten Teile der Datei
     PMTilesRasterLayer {
+        // Die PMTiles-Datei. Eine https://-URL oder ein relativer Pfad ab diesem Dokument
         url = "https://pmtiles.io/usgs-mt-whitney-8-15-webp-512.pmtiles"
+        // Quellenangabe (Attribution). Erscheint unten rechts auf der Karte. Eine Zeile Markdown
         attribution = "[USGS](https://www.usgs.gov/)"
     }
 }

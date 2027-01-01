@@ -27,28 +27,43 @@ The clicked feature's `feature.properties` (the KML's `<name>` and `<ExtendedDat
 You don't need to write a bubble for each feature.
 
 ```mapconductor show-code
+// MapLibre map view
 MapLibreMapView {
+    // Initial camera: the center as (lat, lng) and zoom (higher = closer)
+    // Here, Higashiyama in Kyoto
     cameraPosition = MapCameraPosition(position = (34.9990, 135.7820), zoom = 15)
+    // A bright map with place names in Japanese
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // Where it was clicked. null at first (not clicked yet)
     var clickedAt = null
+    // The clicked feature's attributes (the KML's <name> and <ExtendedData>)
     var place = null
 
+    // A button that puts the map back the way it is written
     ResetButton {}
 
+    // A layer that loads and draws a KML file (astro-kml)
+    // Colors and line widths come straight from the styles in the KML
     KMLLayer {
-        source = "./higashiyama.kml"
+        source = "./higashiyama.kml"  // The KML file, relative to this document
+        // When a feature is clicked. feature is the clicked feature, position is where
         onClick { feature, position ->
             clickedAt = position
-            place = feature.properties
+            place = feature.properties  // Remember just the attributes
         }
     }
 
+    // Called only when no feature was hit. Hides the bubble
     onMapClick { clickedAt = null }
 
+    // If something was clicked, show the bubble
     if (clickedAt != null) {
+        // Info bubble, attached to where it was clicked
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // Show it where it was clicked
+            // Markdown content. {{ place.name_en }} is the clicked feature's name
+            // kind_en is its type, note_en a note (<ExtendedData> items in the KML)
             content {
                 **{{ place.name_en }}** ({{ place.kind_en }})
 

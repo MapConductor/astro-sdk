@@ -11,24 +11,35 @@ order: 2
 ในตัวอย่างนี้สคริปต์จะเขียน `busAt` ทุก 0.2 วินาที เพื่อให้รถบัสวิ่งครบหนึ่งรอบ กดที่รถบัสแล้ว `running` จะสลับค่า และรถบัสจะหยุด
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // ชื่อของมุมมองแผนที่ สคริปต์ของหน้าใช้ whenMapScript("bus-map")
+    // อ้างถึงแผนที่นี้ แล้วอ่านเขียน var ด้านล่าง
     id = "bus-map"
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
     cameraPosition = MapCameraPosition(position = (35.6735, 139.7713), zoom = 14)
+    // แผนที่โทนสว่างที่ชื่อสถานที่เป็นภาษาญี่ปุ่น
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // ตำแหน่งของรถบัส (ละติจูด, ลองจิจูด) สคริปต์จะเขียนทับทุก 0.2 วินาที
+    // ทุกครั้งที่เขียนทับ แผนที่จะถูกวาดใหม่และรถบัสจะเคลื่อนที่
     var busAt = (35.6812, 139.7671)
+    // วิ่งอยู่หรือไม่ สคริปต์จะเลื่อน busAt เฉพาะตอนที่เป็น true
     var running = true
 
+    // เส้นทางที่รถบัสวิ่ง ให้จุดสุดท้ายเป็นจุดเดียวกับจุดแรกเพื่อวนครบรอบ
     Polyline {
         points = [(35.6812, 139.7671), (35.6717, 139.7650), (35.6654, 139.7707), (35.6702, 139.7796), (35.6812, 139.7671)]
-        strokeColor = "#f59e0b"
-        strokeWidth = 4.dp
+        strokeColor = "#f59e0b"  // สีของเส้น ("#RRGGBB")
+        strokeWidth = 4.dp  // ความหนาของเส้น (dp = ความยาวบนหน้าจอ)
     }
 
+    // หมุดของรถบัส
     Marker {
-        id = "bus"
-        position = busAt
-        icon = DefaultMarkerIcon(fillColor = "#f59e0b", label = "🚌")
+        id = "bus"  // ชื่อของหมุด
+        position = busAt  // ผูกตำแหน่งกับ var → เมื่อ busAt เปลี่ยนก็จะเคลื่อนที่
+        icon = DefaultMarkerIcon(fillColor = "#f59e0b", label = "🚌")  // อีโมจิรถบัสในหมุด
+        // เมื่อถูกกด ให้สลับวิ่ง・หยุด
         onClick {
             if (running) { running = false } else { running = true }
         }
@@ -39,8 +50,12 @@ MapLibreMapView {
 หัวใจของสคริปต์ (`script.ts`) คือ 3 บรรทัดนี้
 
 ```ts
+// รอให้แผนที่ bus-map เริ่มทำงาน แล้วรับที่เก็บ var ของมัน (vars)
 const { vars } = await whenMapScript('bus-map');
+// ทำซ้ำทุก 200 มิลลิวินาที (0.2 วินาที)
 setInterval(() => {
+  // เฉพาะตอนที่วิ่งอยู่ คำนวณตำแหน่งรถบัสจากเวลาแล้วเขียนลงใน busAt
+  // เมื่อเขียนแล้ว บล็อก DSL จะถูกประเมินใหม่และหมุดจะเคลื่อนที่
   if (vars.running) vars.busAt = positionAt(performance.now());
 }, 200);
 ```

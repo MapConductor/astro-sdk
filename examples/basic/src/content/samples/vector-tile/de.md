@@ -15,10 +15,16 @@ npm install @mapconductor/astro-vectortile
 Die Daten sind die von Protomaps veröffentlichte Karte von Florenz (PMTiles); im Stil steht ihr Speicherort nach `pmtiles://`. Ein Kachelserver ist nicht nötig.
 
 ```mapconductor show-code
+// Kartenansicht von MapLibre
 MapLibreMapView {
+    // Anfangskamera: Mittelpunkt (Breite, Länge) und zoom (größer = näher)
+    // Hier Florenz
     cameraPosition = MapCameraPosition(position = (43.7696, 11.2558), zoom = 14)
 
+    // Ebene, die Vektorkacheln zeichnet (astro-vectortile)
     VectorTileLayer {
+        // MapLibre-Stil (style.json). Die Datei neben diesem Dokument
+        // Datenquelle, Farben und Linienbreiten stehen alle in dieser Datei
         style = "./florence.style.json"
     }
 }

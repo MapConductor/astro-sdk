@@ -29,10 +29,16 @@ key ब्राउज़र तक पहुँचती है (ArcGIS के 
 `ArcGISMapView` एक 3D ग्लोब है। `tilt` देने पर मैप ऊपर से तिरछा दिखता है। डिज़ाइन `ArcGISDesign` में से चुनें।
 
 ```mapconductor show-code
+// ArcGIS का 3D मैप व्यू (ग्लोब)। सिर्फ़ नाम बदलने से प्रोवाइडर बदल जाता है
 ArcGISMapView {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर), zoom (जितना बड़ा, उतना पास),
+    // tilt यानी ठीक ऊपर से कितने डिग्री झुकाकर देखें (60 पर तिरछे नीचे देखते हैं)
     cameraPosition = MapCameraPosition(position = (35.6586, 139.7454), zoom = 15, tilt = 60)
+    // मैप का डिज़ाइन। ArcGISDesign में से चुनें (Streets सड़क मैप है)
     mapDesign = ArcGISDesign.Streets
 
+    // टोक्यो टावर का मार्कर। ; से अलग करके एक लाइन में लिख सकते हैं
+    // position है (अक्षांश, देशांतर), icon है मानक पिन पर "ट" अक्षर
     Marker { position = (35.6586, 139.7454); icon = DefaultMarkerIcon(label = "ट") }
 }
 ```
@@ -42,24 +48,37 @@ ArcGISMapView {
 `ArcGISMapView2D` एक समतल मैप है। मार्कर पर क्लिक करने से बबल खुलता है।
 
 ```mapconductor show-code
+// ArcGIS का समतल (2D) मैप व्यू
 ArcGISMapView2D {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर) और zoom (जितना बड़ा, उतना पास)
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 14)
+    // हल्के ग्रे रंग का डिज़ाइन
     mapDesign = ArcGISDesign.LightGray
 
+    // var वह मान है जिसे मैप याद रखता है। यहाँ: चुना गया मार्कर
+    // null का मतलब "कुछ नहीं चुना"
     var selected = null
 
+    // टोक्यो स्टेशन का मार्कर
     Marker {
-        id = "station"
-        position = (35.6812, 139.7671)
+        id = "station"  // मार्कर का नाम
+        position = (35.6812, 139.7671)  // रखने की जगह (अक्षांश, देशांतर)
+        // मानक पिन। fillColor भराव का रंग, label पिन के अंदर का अक्षर,
+        // labelTextColor उस अक्षर का रंग
         icon = DefaultMarkerIcon(fillColor = Color.Red, label = "स", labelTextColor = Color.White)
+        // दबाए गए मार्कर (marker) को selected में रखें
         onClick { marker -> selected = marker }
     }
 
+    // मैप पर मार्कर के अलावा कहीं और दबाने पर चुनाव हटाएँ
     onMapClick { selected = null }
 
+    // जब तक selected null नहीं है, तभी तक बबल दिखाएँ
     if (selected != null) {
+        // बबल
         InfoBubble {
-            marker = selected
+            marker = selected  // किस मार्कर से जोड़ना है
+            // बबल की सामग्री। { } के अंदर Markdown है (**…** बोल्ड)
             content { **टोक्यो स्टेशन** — ArcGIS के 2D मैप पर भी बबल वैसे ही लिखा जाता है। }
         }
     }

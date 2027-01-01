@@ -14,11 +14,18 @@ npm install @mapconductor/astro-pmtiles
 ```
 
 ```mapconductor show-code
+// MapLibre の地図ビュー
 MapLibreMapView {
+    // 最初のカメラ: 中心の (緯度, 経度) と zoom（大きいほど拡大）
+    // ここではホイットニー山
     cameraPosition = MapCameraPosition(position = (36.5785, -118.2923), zoom = 13)
 
+    // PMTiles（タイルを 1 つにまとめたファイル）の画像タイルを重ねる
+    // （astro-pmtiles）。ファイルの要る部分だけを読む
     PMTilesRasterLayer {
+        // PMTiles のファイル。https:// の URL か、この文書からの相対パス
         url = "https://pmtiles.io/usgs-mt-whitney-8-15-webp-512.pmtiles"
+        // 帰属表示（出典）。地図の右下に出る。1 行の Markdown
         attribution = "[USGS](https://www.usgs.gov/)"
     }
 }

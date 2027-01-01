@@ -9,48 +9,62 @@ order: 2
 กดแล้วบับเบิลจะแสดงที่ตำแหน่งที่กด
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom
+    // zoom = 2 กว้างพอเห็นทั้งสองฝั่งมหาสมุทรแอตแลนติก (0 คือทั้งโลก)
     cameraPosition = MapCameraPosition(position = (50.0, -20.0), zoom = 2)
 
+    // ตำแหน่งที่รูปหลายเหลี่ยมถูกกด เริ่มต้นเป็น null (ไม่มี)
     var clickedAt = null
+    // id ของรูปหลายเหลี่ยมที่ถูกกด
     var clickedPolygon = null
 
+    // รูปหลายเหลี่ยม (สีน้ำเงิน) ด้านเป็นเส้นตรงบนแผนที่
     Polygon {
-        id = "straight"
+        id = "straight"  // ชื่อของรูปหลายเหลี่ยม
+        // 3 จุดคือลอนดอน・นิวยอร์ก・เรคยาวิก แต่ละจุดคือ (ละติจูด, ลองจิจูด)
         points = [(51.4700, -0.4543), (40.6413, -73.7781), (64.1466, -21.9426)]
-        fillColor = "#2563eb33"
-        strokeColor = "#2563eb"
-        strokeWidth = 3.dp
+        fillColor = "#2563eb33"  // สีพื้น 33 ตัวท้ายของ "#RRGGBBAA" คือความทึบแบบจาง
+        strokeColor = "#2563eb"  // สีของด้าน
+        strokeWidth = 3.dp  // ความหนาของด้าน (dp = ความยาวบนหน้าจอ)
+        // เมื่อถูกกด event.clicked คือตำแหน่งที่กด event.state คือรูปหลายเหลี่ยมที่ถูกกด
         onClick { event ->
             clickedAt = event.clicked
-            clickedPolygon = event.state.id
+            clickedPolygon = event.state.id  // id ของรูปหลายเหลี่ยมที่ถูกกด
         }
     }
 
+    // รูปหลายเหลี่ยม 3 จุดเดียวกัน (สีส้ม) อันนี้ด้านเป็นเส้นจีโอเดสิก
     Polygon {
-        id = "geodesic"
+        id = "geodesic"  // ชื่อของรูปหลายเหลี่ยม
         points = [(51.4700, -0.4543), (40.6413, -73.7781), (64.1466, -21.9426)]
-        geodesic = true
-        fillColor = "#ea580c33"
+        geodesic = true  // ให้ด้านเป็นเส้นทางที่สั้นที่สุดบนโลก (เส้นจีโอเดสิก)
+        fillColor = "#ea580c33"  // สีพื้นส้มจาง ๆ
         strokeColor = "#ea580c"
         strokeWidth = 3.dp
+        // เมื่อถูกกด ให้จำตำแหน่งและ id แบบเดียวกัน
         onClick { event ->
             clickedAt = event.clicked
             clickedPolygon = event.state.id
         }
     }
 
+    // กดที่ที่ไม่มีรูปหลายเหลี่ยมแล้วให้ซ่อนบับเบิล
     onMapClick { clickedAt = null }
 
+    // ถ้ามีการกดอยู่ ให้แสดงชื่อของอันที่ถูกกดในบับเบิล
     if (clickedAt != null) {
-        if (clickedPolygon == "geodesic") {
+        if (clickedPolygon == "geodesic") {  // ถ้าเป็นอันสีส้ม (เส้นจีโอเดสิก)
+            // บับเบิล ติดกับตำแหน่ง ไม่ใช่หมุด
             InfoBubble {
-                position = clickedAt
+                position = clickedAt  // แสดงที่ตำแหน่งที่กด
+                // เนื้อหาเป็น Markdown (**…** คือตัวหนา)
                 content { **รูปหลายเหลี่ยมแบบเส้นจีโอเดสิก** (สีส้ม) }
             }
-        } else {
+        } else {  // นอกนั้น (อันสีน้ำเงิน)
             InfoBubble {
-                position = clickedAt
+                position = clickedAt  // แสดงที่ตำแหน่งที่กด
                 content { **รูปหลายเหลี่ยมแบบเส้นตรง** (สีน้ำเงิน) }
             }
         }

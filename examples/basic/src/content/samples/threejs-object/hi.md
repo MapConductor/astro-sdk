@@ -12,9 +12,13 @@ order: 1
 मैप को खिसकाने या ज़ूम करने पर भी 3D ऑब्जेक्ट टोक्यो स्टेशन पर ही बना रहता है।
 
 ```mapconductor show-code
+// MapLibre का मैप व्यू। 3D वस्तु इस पेज की स्क्रिप्ट ऊपर रखती है
 MapLibreMapView {
-    id = "threejs-map"
+    id = "threejs-map"  // स्क्रिप्ट getMapView में इसी नाम से बताती है
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर), zoom (जितना बड़ा, उतना पास),
+    // tilt यानी ठीक ऊपर से कितने डिग्री झुकाकर देखें (45 पर तिरछे नीचे देखते हैं)
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 16, tilt = 45)
+    // जापानी में स्थान-नामों वाला चमकीला मैप
     mapDesign = MapLibreDesign.OsmBrightJa
 }
 ```
@@ -22,16 +26,24 @@ MapLibreMapView {
 script (`script.ts`):
 
 ```ts
+// निर्देशांक (GeoPoint) बनाने वाला फ़ंक्शन
 import { createGeoPoint } from '@mapconductor/js-sdk-core';
+// दस्तावेज़ के मैप व्यू को id से लेने वाला फ़ंक्शन
 import { getMapView } from '@mapconductor/astro-sdk/client';
+// three.js की 3D वस्तु को मैप पर रखता है (उसी फ़ोल्डर की फ़ाइल)
 import { mountThreeMapObject } from './threeMapObject';
 
+// वस्तु रखने की जगह। स्क्रिप्ट में अक्षांश/देशांतर नाम से लिखते हैं
 const TOKYO_STATION = createGeoPoint({ latitude: 35.6812, longitude: 139.7671 });
 
 async function start() {
+  // DSL में id = "threejs-map" लिखा मैप व्यू
   const map = getMapView('threejs-map');
+  // मैप व्यू एलिमेंट के तैयार होने तक इंतज़ार करें
   await customElements.whenDefined(map.localName);
+  // मैप लोड होने तक इंतज़ार करें
   await map.loaded;
+  // मैप की स्थिति (map.state) और जगह देकर वस्तु रखें
   mountThreeMapObject(map.state, TOKYO_STATION);
 }
 void start();

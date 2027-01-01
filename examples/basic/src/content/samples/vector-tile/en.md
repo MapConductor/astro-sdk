@@ -15,10 +15,16 @@ npm install @mapconductor/astro-vectortile
 The data is a map of Florence (PMTiles) published by Protomaps, and the style gives its location after `pmtiles://`. No tile server is needed.
 
 ```mapconductor show-code
+// MapLibre map view
 MapLibreMapView {
+    // Initial camera: the center as (lat, lng) and zoom (higher = closer)
+    // Here, Florence
     cameraPosition = MapCameraPosition(position = (43.7696, 11.2558), zoom = 14)
 
+    // A layer that draws vector tiles (astro-vectortile)
     VectorTileLayer {
+        // MapLibre style (style.json), a file next to this document
+        // The data location, colors and line widths are all set in this file
         style = "./florence.style.json"
     }
 }

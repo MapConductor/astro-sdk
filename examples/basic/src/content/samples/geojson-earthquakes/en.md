@@ -12,30 +12,46 @@ When you click a dot, that earthquake's data reaches `onClick`. `feature` is the
 Here the clicked earthquake goes into `var quake`, and the bubble's text shows its contents with `{{ quake.properties.mag }}` and so on.
 
 ```mapconductor show-code
+// MapLibre flat (2D) map view. Shows the whole world as one map
 MapLibreMapView2D {
+    // Initial camera: the center as (lat, lng) and zoom
+    // zoom = 1.3 fits nearly the whole world, centered on the Pacific.
+    // Fractions are allowed
     cameraPosition = MapCameraPosition(position = (15.0, 160.0), zoom = 1.3)
+    // A muted map with place names in Japanese
     mapDesign = MapLibreDesign.MapTilerBasicJa
 
+    // The clicked earthquake (one GeoJSON feature). null at first
     var quake = null
+    // Where it was clicked. Used as the position of the bubble
     var clickedAt = null
 
+    // A layer that loads and draws a GeoJSON file (astro-geojson)
     GeoJSONLayer {
-        source = "./earthquakes.geojson"
-        fillColor = "#dc2626cc"
-        strokeColor = Color.White
-        strokeWidth = 1
-        pointRadius = 4
+        source = "./earthquakes.geojson"  // Earthquake GeoJSON, relative to this document
+        fillColor = "#dc2626cc"  // Point fill ("#RRGGBBAA"; cc is fairly opaque)
+        strokeColor = Color.White  // Point border color
+        strokeWidth = 1  // Border width (px on screen)
+        pointRadius = 4  // Point radius (px on screen)
+        // When a point is clicked. It takes 2 arguments:
+        // feature is the clicked earthquake (one GeoJSON feature), position is where
         onClick { feature, position ->
             quake = feature
             clickedAt = position
         }
     }
 
+    // Called only when no point was hit. Hides the bubble
     onMapClick { clickedAt = null }
 
+    // If something was clicked, show the bubble
     if (clickedAt != null) {
+        // Info bubble, attached to a place rather than a marker
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // Show it where it was clicked
+            // Content is Markdown. {{ … }} is replaced with the var's value
+            // quake.properties.mag is mag (magnitude) in the GeoJSON's properties
+            // <br> is a line break
             content {
                 **Magnitude {{ quake.properties.mag }}**
 

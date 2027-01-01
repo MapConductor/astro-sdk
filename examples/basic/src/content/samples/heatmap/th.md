@@ -14,14 +14,22 @@ npm install @mapconductor/astro-heatmap
 ```
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 13)
+    // แผนที่ขาวดำที่ชื่อสถานที่เป็นภาษาญี่ปุ่น (เพื่อให้สีเด่นขึ้น)
     mapDesign = MapLibreDesign.MapTilerTonerJa
 
+    // ฮีตแมป (astro-heatmap) ที่ไหนมีจุดมากสีจะยิ่งเข้ม
     HeatmapOverlay {
-        radiusPx = 40
-        opacity = 0.8
+        radiusPx = 40  // รัศมีที่จุด 1 จุดแผ่ออกไป (px บนหน้าจอ)
+        opacity = 0.8  // ความทึบ (0–1)
+        // ส่งจุดของฮีตแมปไปพร้อมกันทั้งหมด
         HeatmapPoints {
+            // ลำดับของจุด position ของ HeatmapPointState คือ (ละติจูด, ลองจิจูด)
+            // ถ้าเขียน weight = … จะเป็นน้ำหนักของจุดนั้น (ค่าเริ่มต้นคือ 1)
+            // ในที่นี้คือที่ทำการไปรษณีย์ 120 แห่งรอบสถานีโตเกียว
             states = [
                 HeatmapPointState(position = (35.68056, 139.76938)),
                 HeatmapPointState(position = (35.67985, 139.76477)),

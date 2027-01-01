@@ -15,10 +15,16 @@ npm install @mapconductor/astro-vectortile
 डेटा Protomaps द्वारा प्रकाशित फ़्लोरेंस का मैप (PMTiles) है, और स्टाइल के अंदर `pmtiles://` के बाद उसकी जगह लिखी गई है। टाइल सर्वर की ज़रूरत नहीं है।
 
 ```mapconductor show-code
+// MapLibre का मैप व्यू
 MapLibreMapView {
+    // शुरुआती कैमरा: केंद्र का (अक्षांश, देशांतर) और zoom (जितना बड़ा, उतना पास)
+    // यहाँ फ़्लोरेंस
     cameraPosition = MapCameraPosition(position = (43.7696, 11.2558), zoom = 14)
 
+    // वेक्टर टाइलें बनाने वाली लेयर (astro-vectortile)
     VectorTileLayer {
+        // MapLibre की स्टाइल (style.json)। इस दस्तावेज़ के बगल वाली फ़ाइल
+        // डेटा की जगह, रंग और रेखा की मोटाई, सब इसी फ़ाइल में तय होते हैं
         style = "./florence.style.json"
     }
 }

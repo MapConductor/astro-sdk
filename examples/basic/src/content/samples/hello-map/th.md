@@ -23,9 +23,11 @@ npm install @mapconductor/astro-sdk @mapconductor/astro-for-maplibre
 
 ```js
 import { defineConfig } from 'astro/config';
+// integration ของ MapConductor (กลไกที่ทำให้โค้ดบล็อก mapconductor กลายเป็นแผนที่)
 import mapconductor from '@mapconductor/astro-sdk/integration';
 
 export default defineConfig({
+  // แค่เพิ่ม 1 บรรทัดตรงนี้ ผู้ให้บริการและส่วนขยายที่ติดตั้งจะถูกค้นพบอัตโนมัติ
   integrations: [mapconductor()],
 });
 ```
@@ -37,8 +39,16 @@ export default defineConfig({
 เขียนชื่อมุมมองแผนที่ (`MapLibreMapView`) แล้วกำหนดตำแหน่งกล้องเริ่มต้นและดีไซน์ พิกัดเขียนเป็น `(ละติจูด, ลองจิจูด)`
 
 ```mapconductor show-code
+// มุมมองแผนที่ ชื่อเป็นตัวกำหนดผู้ให้บริการ (ไลบรารีวาดแผนที่)
+// ในที่นี้คือ MapLibre ใน { } ให้เขียนการตั้งค่าของแผนที่นี้และสิ่งที่จะวางบนแผนที่
 MapLibreMapView {
+    // ตำแหน่งและระดับการขยายที่แสดงตอนแรก (ตำแหน่งเริ่มต้นของกล้อง)
+    // position คือจุดกึ่งกลางของแผนที่ (ละติจูด, ลองจิจูด)
+    // ละติจูดเหนือ・ลองจิจูดตะวันออกเป็นบวก ละติจูดใต้・ลองจิจูดตะวันตกเป็นลบ
+    // zoom 0 คือทั้งโลก เพิ่มขึ้นทีละ 1 จะขยาย 2 เท่า
+    // ในที่นี้ใช้สถานีโตเกียวเป็นจุดกึ่งกลาง และ 14 ซึ่งพอเห็นสภาพเมือง
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 14)
+    // ดีไซน์ (หน้าตา) ของแผนที่ OsmBrightJa คือแผนที่โทนสว่างที่ชื่อสถานที่เป็นภาษาญี่ปุ่น
     mapDesign = MapLibreDesign.OsmBrightJa
 }
 ```
@@ -48,13 +58,19 @@ MapLibreMapView {
 เขียน `Marker` ไว้ในบล็อกของแผนที่ ใช้ `icon` เปลี่ยนสีหรือตัวอักษรของหมุดได้
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 14)
+    // ดีไซน์ของแผนที่ (แผนที่โทนสว่างที่ชื่อสถานที่เป็นภาษาญี่ปุ่น)
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // วางหมุด (Marker) ไว้ในมุมมองแผนที่
     Marker {
-        id = "tokyo-station"
-        position = (35.6812, 139.7671)
+        id = "tokyo-station"  // ชื่อของหมุด (ใช้เมื่ออ้างถึงจากที่อื่น)
+        position = (35.6812, 139.7671)  // ตำแหน่งที่วาง (ละติจูด, ลองจิจูด)
+        // หน้าตาของหมุด DefaultMarkerIcon คือหมุดมาตรฐาน
+        // fillColor คือสีพื้น (เลขฐาน 16 แบบ "#RRGGBB") label คือตัวอักษรในหมุด
         icon = DefaultMarkerIcon(fillColor = "#e60012", label = "ส")
     }
 }
@@ -67,24 +83,40 @@ MapLibreMapView {
 เนื้อหาในบับเบิลเขียนด้วย Markdown
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 14)
+    // ดีไซน์ของแผนที่ (แผนที่โทนสว่างที่ชื่อสถานที่เป็นภาษาญี่ปุ่น)
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // var คือค่าที่แผนที่จดจำไว้ (ตัวแปร) ในที่นี้คือหมุดที่ถูกเลือกอยู่
+    // เริ่มต้นเป็น null (ยังไม่ได้เลือกอะไร) เมื่อค่าเปลี่ยน แผนที่จะถูกวาดใหม่
     var selected = null
 
+    // หมุดของสถานีโตเกียว
     Marker {
-        id = "tokyo-station"
-        position = (35.6812, 139.7671)
+        id = "tokyo-station"  // ชื่อของหมุด
+        position = (35.6812, 139.7671)  // ตำแหน่งที่วาง (ละติจูด, ลองจิจูด)
+        // หมุดมาตรฐานสีแดงที่มีตัวอักษร "ส"
         icon = DefaultMarkerIcon(fillColor = "#e60012", label = "ส")
+        // การทำงานเมื่อหมุดถูกกด
+        // หมุดที่ถูกกดจะส่งมาที่ marker จึงใส่ลงใน selected
         onClick { marker -> selected = marker }
     }
 
+    // การทำงานเมื่อกดส่วนอื่นของแผนที่ที่ไม่ใช่หมุด
+    // คืน selected เป็น null → เงื่อนไข if ด้านล่างไม่เป็นจริง บับเบิลจึงหายไป
     onMapClick { selected = null }
 
+    // องค์ประกอบใน if จะแสดงบนแผนที่เฉพาะตอนที่เงื่อนไขเป็นจริง
+    // != คือ "ไม่เท่ากับ" ถ้า selected ไม่เป็น null ให้แสดงบับเบิล
     if (selected != null) {
+        // บับเบิล (กรอบที่ติดกับหมุดหรือตำแหน่งเพื่อแสดงข้อความ)
         InfoBubble {
-            marker = selected
+            marker = selected  // จะติดกับหมุดตัวไหน
+            // เนื้อหาของบับเบิล ใน { } เขียนด้วย Markdown (**…** คือตัวหนา)
+            // ข้างในนี้จะแสดงตามที่เขียน จึงเขียนคอมเมนต์ไม่ได้
             content {
                 **สถานีโตเกียว**
 
@@ -100,27 +132,36 @@ MapLibreMapView {
 วงกลม (`Circle`) และเส้น (`Polyline`) ก็เขียนได้แบบเดียวกัน ความยาวให้ใส่หน่วยแบบ `2.dp`
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 14)
+    // ดีไซน์ของแผนที่ (แผนที่โทนสว่างที่ชื่อสถานที่เป็นภาษาญี่ปุ่น)
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // วงกลม กำหนดด้วยจุดศูนย์กลางและรัศมี
     Circle {
-        center = (35.6812, 139.7671)
-        radiusMeters = 500
+        center = (35.6812, 139.7671)  // จุดศูนย์กลาง (ละติจูด, ลองจิจูด)
+        radiusMeters = 500  // รัศมี (m) ความยาวจริงบนพื้น
+        // สีพื้น 2 หลักท้ายของ "#RRGGBBAA" คือความทึบ
+        // (00 คือโปร่งใส ff คือทึบ 22 คือจางมาก)
         fillColor = "#e6001222"
-        strokeColor = "#e60012"
-        strokeWidth = 2.dp
+        strokeColor = "#e60012"  // สีของเส้นขอบ
+        strokeWidth = 2.dp  // ความหนาของเส้นขอบ dp คือหน่วยความยาวบนหน้าจอ
     }
 
+    // เส้นหลายช่วง (Polyline) เชื่อมจุดใน points ตามลำดับ
     Polyline {
+        // [ ] คือลำดับของจุด แต่ละจุดคือ (ละติจูด, ลองจิจูด) 3 จุดจากสถานีโตเกียวไปทางใต้
         points = [(35.6812, 139.7671), (35.6717, 139.7650), (35.6654, 139.7707)]
-        strokeColor = Color.Blue
-        strokeWidth = 4.dp
+        strokeColor = Color.Blue  // สีของเส้น ใช้สีแบบมีชื่ออย่าง Color.Blue ได้ด้วย
+        strokeWidth = 4.dp  // ความหนาของเส้น (dp)
     }
 
+    // วางหมุดบนแผนที่เดียวกันได้ด้วย ถ้าไม่ใส่ id จะถูกตั้งให้อัตโนมัติ
     Marker {
-        position = (35.6812, 139.7671)
-        icon = DefaultMarkerIcon(fillColor = "#e60012", label = "ส")
+        position = (35.6812, 139.7671)  // ตำแหน่งที่วาง (ละติจูด, ลองจิจูด)
+        icon = DefaultMarkerIcon(fillColor = "#e60012", label = "ส")  // หมุดมาตรฐานสีแดง
     }
 }
 ```

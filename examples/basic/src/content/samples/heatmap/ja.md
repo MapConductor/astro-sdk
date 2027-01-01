@@ -14,14 +14,22 @@ npm install @mapconductor/astro-heatmap
 ```
 
 ```mapconductor show-code
+// MapLibre の地図ビュー
 MapLibreMapView {
+    // 最初のカメラ: 中心の (緯度, 経度) と zoom（大きいほど拡大）
     cameraPosition = MapCameraPosition(position = (35.681, 139.767), zoom = 13)
+    // 地名が日本語の白黒の地図（色が目立つように）
     mapDesign = MapLibreDesign.MapTilerTonerJa
 
+    // ヒートマップ（astro-heatmap）。点が多い所ほど濃い色になる
     HeatmapOverlay {
-        radiusPx = 40
-        opacity = 0.8
+        radiusPx = 40  // 1 つの点がにじむ半径（画面上の px）
+        opacity = 0.8  // 不透明度（0〜1）
+        // ヒートマップの点をまとめて渡す
         HeatmapPoints {
+            // 点の並び。HeatmapPointState の position は (緯度, 経度)
+            // weight = … を書くと、その点の重みになる（既定は 1）
+            // ここでは東京駅周辺の郵便局 120 か所
             states = [
                 HeatmapPointState(position = (35.68056, 139.76938)),
                 HeatmapPointState(position = (35.67985, 139.76477)),

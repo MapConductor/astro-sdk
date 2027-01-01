@@ -14,14 +14,20 @@ npm install @mapconductor/astro-geojson
 ```
 
 ```mapconductor show-code
+// Kartenansicht von MapLibre
 MapLibreMapView {
+    // Anfangskamera: Mittelpunkt (Breite, Länge) und zoom (größer = näher)
+    // Hier Dubai
     cameraPosition = MapCameraPosition(position = (25.255377, 55.3089185), zoom = 13)
 
+    // Ebene, die eine GeoJSON-Datei lädt und zeichnet (astro-geojson)
     GeoJSONLayer {
-        source = "./dubai.geojson"
+        source = "./dubai.geojson"  // GeoJSON-Datei. Relative Pfade gelten ab diesem Dokument
+        // Füllung der Flächen. Die letzten 2 Stellen von "#RRGGBBAA" sind die Deckkraft
+        // (7f ist etwa halbdurchsichtig)
         fillColor = "#3bb2d07f"
-        strokeColor = "#1d7082"
-        strokeWidth = 2
+        strokeColor = "#1d7082"  // Farbe der Umrisslinie
+        strokeWidth = 2  // Breite der Umrisslinie (px auf dem Bildschirm)
     }
 }
 ```

@@ -14,14 +14,19 @@ npm install @mapconductor/astro-geojson
 ```
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
+    // ในที่นี้คือดูไบ
     cameraPosition = MapCameraPosition(position = (25.255377, 55.3089185), zoom = 13)
 
+    // เลเยอร์ที่อ่านไฟล์ GeoJSON แล้ววาด (astro-geojson)
     GeoJSONLayer {
-        source = "./dubai.geojson"
+        source = "./dubai.geojson"  // ไฟล์ GeoJSON พาธสัมพัทธ์นับจากตำแหน่งของเอกสารนี้
+        // สีพื้นของพื้นที่ 2 หลักท้ายของ "#RRGGBBAA" คือความทึบ (7f คือโปร่งราวครึ่งหนึ่ง)
         fillColor = "#3bb2d07f"
-        strokeColor = "#1d7082"
-        strokeWidth = 2
+        strokeColor = "#1d7082"  // สีของเส้นขอบ
+        strokeWidth = 2  // ความหนาของเส้นขอบ (px บนหน้าจอ)
     }
 }
 ```

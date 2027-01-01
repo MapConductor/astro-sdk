@@ -18,27 +18,42 @@ order: 3
 下の地図で、マーカーをドラッグしたり、押して吹き出しを開いたり、地図を動かしたりしてから、右上のボタンを押してみてください。
 
 ```mapconductor show-code
+// MapLibre の地図ビュー
 MapLibreMapView {
+    // 最初のカメラ: 中心の (緯度, 経度) と zoom（大きいほど拡大）
+    // リセットすると、このカメラに戻る
     cameraPosition = MapCameraPosition(position = (35.6812, 139.7671), zoom = 15)
+    // 地図のデザイン。リセットでこれに戻る
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // 選ばれているマーカーを覚えておく値。最初は null（なし）
+    // リセットすると、すべての var がここに書いた値に戻る
     var selected = null
 
+    // 地図を文書に書いたとおりに戻す、丸い矢印のボタン
+    // position は置く場所（"横 縦" の 2 語）、label は説明と読み上げの名前
+    // ; で区切ると、1 行に複数のプロパティを書ける
     ResetButton { position = "right top"; label = "地図を元に戻す" }
 
+    // 東京駅のマーカー
     Marker {
-        id = "station"
-        position = (35.6812, 139.7671)
-        draggable = true
-        icon = DefaultMarkerIcon(label = "駅")
+        id = "station"  // マーカーの名前
+        position = (35.6812, 139.7671)  // 置く場所 (緯度, 経度)。リセットでここに戻る
+        draggable = true  // true にすると、指やマウスで引きずって動かせる
+        icon = DefaultMarkerIcon(label = "駅")  // 標準のピンに「駅」の文字
+        // 押されたマーカーを selected に入れる
         onClick { marker -> selected = marker }
     }
 
+    // 地図のほかの所を押したら、選択を外す
     onMapClick { selected = null }
 
+    // selected が null でない間だけ吹き出しを出す
     if (selected != null) {
+        // 吹き出し
         InfoBubble {
-            marker = selected
+            marker = selected  // 選ばれたマーカーに付ける
+            // 吹き出しの中身（Markdown。— の後も本文）
             content { **東京駅** — ドラッグしても、ボタンで元の場所に戻ります。 }
         }
     }
@@ -59,6 +74,8 @@ MapLibreMapView {
 `<script>` で地図に足したものは、このイベントを受けて自分で元に戻せます。
 
 ```js
+// 地図ビューの要素（id が my-map）に、リセットの知らせ（mc-reset）を受ける処理を付ける
+// ボタンが押されて地図が戻ったあとに呼ばれる
 document.getElementById('my-map').addEventListener('mc-reset', () => {
   // スクリプトが変えたものを元に戻す
 });

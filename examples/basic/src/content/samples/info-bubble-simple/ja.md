@@ -9,25 +9,42 @@ order: 1
 `var selected` の初期値をマーカーの `id`（文字列）にしておくと、最初から開いた状態になります。
 
 ```mapconductor show-code
+// MapLibre の地図ビュー。{ } の中に載せるものを書く
 MapLibreMapView {
+    // 最初に表示する場所と拡大率（カメラの初期位置）
+    // position は地図の中心 (緯度, 経度)。北緯・東経が正、南緯・西経は負
+    // zoom は 0 で世界全体、1 増えるごとに 2 倍に拡大
+    // ここではサンフランシスコの街全体が入る 10
     cameraPosition = MapCameraPosition(position = (37.7749, -122.4194), zoom = 10)
 
+    // var は地図が覚えておく値。ここでは吹き出しを開いているマーカー
+    // 初期値にマーカーの id（文字列）を書くと、そのマーカーが選ばれた状態で始まる
+    // → 最初から吹き出しが開いている
     var selected = "simple-text-bubble"
 
+    // 押すと、地図を書いたとおりの状態に戻すボタン（右上に出る）
     ResetButton {}
 
+    // マーカー（ピン）
     Marker {
-        id = "simple-text-bubble"
-        position = (37.7749, -122.4194)
+        id = "simple-text-bubble"  // マーカーの名前。上の var の初期値と同じ
+        position = (37.7749, -122.4194)  // 置く場所 (緯度, 経度)。西経は負の数
+        // 標準のピン。fillColor は塗り色（"#RRGGBB"）、label はピンの中の文字、
+        // labelTextColor はその文字の色
         icon = DefaultMarkerIcon(fillColor = "#2563eb", label = "SF", labelTextColor = Color.White)
+        // マーカーが押されたら、押されたマーカー（marker）を selected に入れる
         onClick { marker -> selected = marker }
     }
 
+    // 地図のマーカー以外の所が押されたら null にする → 吹き出しが閉じる
     onMapClick { selected = null }
 
+    // selected が null でない間だけ、中の InfoBubble が地図に出る
     if (selected != null) {
+        // 吹き出し
         InfoBubble {
-            marker = selected
+            marker = selected  // どのマーカーに付けるか
+            // 吹き出しの中身。{ } の中は Markdown。短ければ 1 行で書ける
             content { San Francisco - The Golden Gate City }
         }
     }

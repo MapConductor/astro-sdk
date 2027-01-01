@@ -12,30 +12,45 @@ order: 2
 ในตัวอย่างนี้จะเก็บแผ่นดินไหวที่ถูกกดไว้ใน `var quake` แล้วแสดงข้อมูลในเนื้อหาของบับเบิลแบบ `{{ quake.properties.mag }}`
 
 ```mapconductor show-code
+// มุมมองแผนที่แบบแบน (2D) ของ MapLibre แสดงทั้งโลกในแผนที่แผ่นเดียว
 MapLibreMapView2D {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom
+    // zoom = 1.3 จะเห็นเกือบทั้งโลกโดยมีแปซิฟิกอยู่กลาง เขียนทศนิยมได้
     cameraPosition = MapCameraPosition(position = (15.0, 160.0), zoom = 1.3)
+    // แผนที่โทนสงบที่ชื่อสถานที่เป็นภาษาญี่ปุ่น
     mapDesign = MapLibreDesign.MapTilerBasicJa
 
+    // แผ่นดินไหวที่ถูกกด (ฟีเจอร์ GeoJSON 1 รายการ) เริ่มต้นเป็น null
     var quake = null
+    // ตำแหน่งที่กด ใช้เป็นตำแหน่งแสดงบับเบิล
     var clickedAt = null
 
+    // เลเยอร์ที่อ่านไฟล์ GeoJSON แล้ววาด (astro-geojson)
     GeoJSONLayer {
-        source = "./earthquakes.geojson"
-        fillColor = "#dc2626cc"
-        strokeColor = Color.White
-        strokeWidth = 1
-        pointRadius = 4
+        source = "./earthquakes.geojson"  // GeoJSON แผ่นดินไหว พาธสัมพัทธ์นับจากเอกสารนี้
+        fillColor = "#dc2626cc"  // สีพื้นของจุด ("#RRGGBBAA" cc คือค่อนข้างทึบ)
+        strokeColor = Color.White  // สีขอบของจุด
+        strokeWidth = 1  // ความหนาของขอบ (px บนหน้าจอ)
+        pointRadius = 4  // รัศมีของจุด (px บนหน้าจอ)
+        // เมื่อจุดถูกกด มีอาร์กิวเมนต์ 2 ตัว
+        // feature คือแผ่นดินไหวที่ถูกกด (GeoJSON 1 รายการ) position คือตำแหน่งที่กด
         onClick { feature, position ->
             quake = feature
             clickedAt = position
         }
     }
 
+    // ถูกเรียกเฉพาะตอนที่ไม่โดนจุดใดเลย ให้ซ่อนบับเบิล
     onMapClick { clickedAt = null }
 
+    // ถ้ามีการกดอยู่ ให้แสดงบับเบิล
     if (clickedAt != null) {
+        // บับเบิล ติดกับตำแหน่ง ไม่ใช่หมุด
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // แสดงที่ตำแหน่งที่กด
+            // เนื้อหาเป็น Markdown ตรง {{ … }} จะใส่ค่าของ var
+            // quake.properties.mag คือ mag (ขนาด) ใน properties ของ GeoJSON
+            // <br> คือขึ้นบรรทัดใหม่
             content {
                 **ขนาด {{ quake.properties.mag }}**
 

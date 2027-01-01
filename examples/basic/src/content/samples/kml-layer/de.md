@@ -27,28 +27,43 @@ Die `feature.properties` des angeklickten Geoobjekts (`<name>` und `<ExtendedDat
 Sie müssen nicht für jedes Geoobjekt eine eigene Infoblase schreiben.
 
 ```mapconductor show-code
+// Kartenansicht von MapLibre
 MapLibreMapView {
+    // Anfangskamera: Mittelpunkt (Breite, Länge) und zoom (größer = näher)
+    // Hier Higashiyama in Kyoto
     cameraPosition = MapCameraPosition(position = (34.9990, 135.7820), zoom = 15)
+    // Helle Karte mit japanischen Ortsnamen
     mapDesign = MapLibreDesign.OsmBrightJa
 
+    // Die Klickstelle. Anfangs null (noch nicht geklickt)
     var clickedAt = null
+    // Attribute des angeklickten Geoobjekts (<name> und <ExtendedData> der KML)
     var place = null
 
+    // Schaltfläche, die die Karte auf den geschriebenen Zustand zurücksetzt
     ResetButton {}
 
+    // Ebene, die eine KML-Datei lädt und zeichnet (astro-kml)
+    // Farben und Linienbreiten kommen unverändert aus den Stilen in der KML
     KMLLayer {
-        source = "./higashiyama.kml"
+        source = "./higashiyama.kml"  // KML-Datei. Relative Pfade gelten ab diesem Dokument
+        // Beim Klick auf ein Geoobjekt. feature ist das Geoobjekt, position die Klickstelle
         onClick { feature, position ->
             clickedAt = position
-            place = feature.properties
+            place = feature.properties  // Nur die Attribute merken
         }
     }
 
+    // Nur aufgerufen, wenn kein Geoobjekt getroffen wurde. Blendet die Infoblase aus
     onMapClick { clickedAt = null }
 
+    // Nach einem Klick die Infoblase zeigen
     if (clickedAt != null) {
+        // Infoblase. Sie hängt an der Klickstelle
         InfoBubble {
-            position = clickedAt
+            position = clickedAt  // An der Klickstelle zeigen
+            // Inhalt ist Markdown. An {{ place.name_en }} steht der englische Name des Geoobjekts
+            // kind_en ist die Art, note_en die Erläuterung (Einträge aus <ExtendedData> der KML)
             content {
                 **{{ place.name_en }}** ({{ place.kind_en }})
 

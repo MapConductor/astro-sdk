@@ -14,11 +14,18 @@ npm install @mapconductor/astro-pmtiles
 ```
 
 ```mapconductor show-code
+// มุมมองแผนที่ของ MapLibre
 MapLibreMapView {
+    // กล้องเริ่มต้น: จุดกึ่งกลาง (ละติจูด, ลองจิจูด) และ zoom (ยิ่งมากยิ่งขยาย)
+    // ในที่นี้คือภูเขาวิตนีย์
     cameraPosition = MapCameraPosition(position = (36.5785, -118.2923), zoom = 13)
 
+    // ซ้อนไทล์ภาพจาก PMTiles (ไฟล์ที่รวมไทล์ไว้เป็นไฟล์เดียว)
+    // (astro-pmtiles) อ่านเฉพาะส่วนที่ต้องใช้ของไฟล์
     PMTilesRasterLayer {
+        // ไฟล์ PMTiles เป็น URL แบบ https:// หรือพาธสัมพัทธ์จากเอกสารนี้
         url = "https://pmtiles.io/usgs-mt-whitney-8-15-webp-512.pmtiles"
+        // การระบุแหล่งที่มา แสดงที่มุมขวาล่างของแผนที่ เป็น Markdown 1 บรรทัด
         attribution = "[USGS](https://www.usgs.gov/)"
     }
 }
