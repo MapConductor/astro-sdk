@@ -1,18 +1,2 @@
-/**
- * `@mapconductor/astro-pmtiles/client`: defines the element (the component's
- * script imports it) and what a page script uses.
- */
-import { PMTilesRasterLayerElement } from './PMTilesRasterLayerElement';
-
-if (!customElements.get('mc-pmtiles-raster-layer')) customElements.define('mc-pmtiles-raster-layer', PMTilesRasterLayerElement);
-
-/** `<PMTilesRasterLayer id>`: `.url`, `.opacity`, `.visible`, `.zIndex`, `.onError`, `.state`, ... */
-export function getPMTilesRasterLayer(id: string): PMTilesRasterLayerElement {
-  const el = document.getElementById(id);
-  if (!el || el.localName !== 'mc-pmtiles-raster-layer') throw new Error(`MapConductor: no <mc-pmtiles-raster-layer id="${id}"> in this page`);
-  return el as PMTilesRasterLayerElement;
-}
-
-export { PMTilesRasterLayerElement };
-export type { PMTilesRasterLayerParams } from './PMTilesRasterLayerElement';
-export * from '@mapconductor/js-pmtiles';
+/** `@mapconductor/astro-pmtiles/client`: defines the elements (`@mapconductor/js-elements/pmtiles`) and what a page script uses. The components' scripts import it. */
+export * from '@mapconductor/js-elements/pmtiles';
