@@ -1,32 +1,10 @@
 /**
- * `@mapconductor/astro-kml/dsl`: `KMLLayer` in ```mapconductor blocks
- * (MAP_DSL.md), found through the `mapconductor.dsl` field of package.json.
- * Data only. As GeoJSONLayer: Android's names, except `source` (the file).
+ * `@mapconductor/astro-kml/dsl`: js-elements' DSL definitions
+ * (`@mapconductor/js-elements/kml/dsl`) with this package's client entry.
+ * The astro-sdk integration finds it through the `mapconductor.dsl` field of
+ * package.json. Data only.
  */
-import type { DslModule } from '@mapconductor/astro-sdk/dsl';
+import dsl from '@mapconductor/js-elements/kml/dsl';
+import { withClient } from '@mapconductor/js-elements/dsl';
 
-export default {
-  elements: {
-    KMLLayer: {
-      tag: 'mc-kml-layer',
-      client: '@mapconductor/astro-kml/client',
-      props: {
-        id: 'string',
-        source: 'asset',
-        tileSize: 'int',
-        opacity: 'number',
-        strokeColor: 'argb',
-        fillColor: 'argb',
-        strokeWidth: 'number',
-        pointRadius: 'number',
-        visible: 'bool',
-        minZoom: 'int',
-        maxZoom: 'int',
-      },
-      required: [['source']],
-      // KMLLayerState's onClick: the interpreter hit-tests map clicks (processMapClick).
-      events: { onClick: 'feature' },
-      liveParams: false,
-    },
-  },
-} satisfies DslModule;
+export default withClient(dsl, '@mapconductor/astro-kml/client');

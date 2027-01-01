@@ -6,6 +6,7 @@
   "workspaces": [
     "js-sdk-core/",
     "js-map-dsl/",
+    "js-elements/",
     "js-for-maplibre/",
     "js-for-arcgis/",
     "js-geojson/",

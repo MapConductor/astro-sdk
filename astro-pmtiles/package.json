@@ -8,16 +8,32 @@
     "./client": "./src/client.ts",
     "./dsl": "./src/dsl.ts"
   },
-  "mapconductor": { "dsl": "./dsl" },
-  "files": ["src"],
-  "keywords": ["maps", "pmtiles", "astro", "astro-component", "withastro"],
+  "mapconductor": {
+    "dsl": "./dsl"
+  },
+  "files": [
+    "src"
+  ],
+  "keywords": [
+    "maps",
+    "pmtiles",
+    "astro",
+    "astro-component",
+    "withastro"
+  ],
   "author": "MapConductor",
   "license": "Apache-2.0",
   "dependencies": {
     "@mapconductor/astro-sdk": "^0.1.0",
+    "@mapconductor/js-elements": "^0.1.0",
     "@mapconductor/js-pmtiles": "^0.6.0",
     "@mapconductor/js-sdk-core": "^0.5.0"
   },
-  "peerDependencies": { "astro": ">=5.0.0" },
-  "devDependencies": { "astro": "^7.5.2", "typescript": "^5.9.3" }
+  "peerDependencies": {
+    "astro": ">=5.0.0"
+  },
+  "devDependencies": {
+    "astro": "^7.5.2",
+    "typescript": "^5.9.3"
+  }
 }

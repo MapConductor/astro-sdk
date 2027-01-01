@@ -60,3 +60,7 @@
 	path = js-map-dsl
 	url = git@github.com:MapConductor/js-map-dsl.git
 	branch = develop
+[submodule "js-elements"]
+	path = js-elements
+	url = git@github.com:MapConductor/js-elements.git
+	branch = develop
