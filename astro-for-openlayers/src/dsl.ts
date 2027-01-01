@@ -1,23 +1,12 @@
 /**
- * `@mapconductor/astro-for-openlayers/dsl`: the map view of ```mapconductor
- * blocks (MAP_DSL.md). The astro-sdk integration finds this entry through the
- * `mapconductor.dsl` field of package.json.
- * Loaded by Node as it is (no relative imports, no js-for-openlayers: its
- * designs are OpenLayers objects), so the designs are written out: the ids of
- * js-for-openlayers' constants, as design.ts's codec sends them.
+ * `@mapconductor/astro-for-openlayers/dsl`: the map views of ```mapconductor
+ * blocks (MAP_DSL.md), js-elements' with this package's client entry. The
+ * astro-sdk integration finds this entry through the `mapconductor.dsl` field
+ * of package.json.
  */
-import type { DslModule, MapViewDefinition } from '@mapconductor/astro-sdk/dsl';
+import dsl from '@mapconductor/js-elements/openlayers/dsl';
+import { withClient } from '@mapconductor/js-elements/dsl';
 
-/** `OpenLayersDesign.OpenStreetMap` etc., as the map element's params carry them (the `OpenLayersDesign` codec). */
-const designs: Record<string, unknown> = {
-  OpenStreetMap: { $mc: 'OpenLayersDesign', v: { id: 'openstreetmap' } },
-  None: { $mc: 'OpenLayersDesign', v: { id: 'none' } },
-};
-
-const client = '@mapconductor/astro-for-openlayers/client';
-
-export const openLayersMapViews: MapViewDefinition[] = [
-  { name: 'OpenLayersMapView', tag: 'mc-openlayers-map-view', client, designs: { namespace: 'OpenLayersDesign', values: designs } },
-];
-
-export default { mapViews: openLayersMapViews } satisfies DslModule;
+const astroDsl = withClient(dsl, '@mapconductor/astro-for-openlayers/client');
+export const openLayersMapViews = astroDsl.mapViews!;
+export default astroDsl;

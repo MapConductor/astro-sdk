@@ -1,23 +1,12 @@
 /**
- * `@mapconductor/astro-for-leaflet/dsl`: the map view of ```mapconductor
- * blocks (MAP_DSL.md). The astro-sdk integration finds this entry through the
- * `mapconductor.dsl` field of package.json.
- * Loaded by Node as it is (no relative imports, no js-for-leaflet: Leaflet
- * touches `window` at import), so the designs are written out: the ids of
- * js-for-leaflet's constants, as design.ts's codec sends them.
+ * `@mapconductor/astro-for-leaflet/dsl`: the map views of ```mapconductor
+ * blocks (MAP_DSL.md), js-elements' with this package's client entry. The
+ * astro-sdk integration finds this entry through the `mapconductor.dsl` field
+ * of package.json.
  */
-import type { DslModule, MapViewDefinition } from '@mapconductor/astro-sdk/dsl';
+import dsl from '@mapconductor/js-elements/leaflet/dsl';
+import { withClient } from '@mapconductor/js-elements/dsl';
 
-/** `LeafletDesign.OpenStreetMap` etc., as the map element's params carry them (the `LeafletDesign` codec). */
-const designs: Record<string, unknown> = {
-  OpenStreetMap: { $mc: 'LeafletDesign', v: { id: 'openstreetmap' } },
-  None: { $mc: 'LeafletDesign', v: { id: 'none' } },
-};
-
-const client = '@mapconductor/astro-for-leaflet/client';
-
-export const leafletMapViews: MapViewDefinition[] = [
-  { name: 'LeafletMapView', tag: 'mc-leaflet-map-view', client, designs: { namespace: 'LeafletDesign', values: designs } },
-];
-
-export default { mapViews: leafletMapViews } satisfies DslModule;
+const astroDsl = withClient(dsl, '@mapconductor/astro-for-leaflet/client');
+export const leafletMapViews = astroDsl.mapViews!;
+export default astroDsl;
